@@ -1,11 +1,15 @@
 ---
 name: loctek-issue
-description: 中文版 issue 生成 skill。用于把需求、PRD、计划、OpenSpec 变更说明、用户故事或大文件重构计划拆成可独立领取、可测试、可合并的垂直切片 issues；也用于用户说要 bug 调试、排查问题、修复报错、定位线上异常、某功能不生效时，生成症状、复现、假设、定位、修复、回归测试导向的 bug investigation issues。写入 .changes/issues，避免把 bug 排查误拆成整个模块的功能优化。
+description: 把需求、重构计划或 Bug 报告写成可领取、可验收的 Loctek issue。功能按可独立交付的行为拆分，Bug 按症状、复现和回归组织。
 ---
 
 # Loctek Issue
 
-把模糊工作转成可执行 issue。功能需求走垂直切片；bug 调试走排查闭环。每个 issue 都要能独立验证、独立合并。
+## 作用与机制
+
+把一项工作写成 `.changes/issues/` 下的 issue，让执行者清楚要实现什么、要保留什么，以及怎样判断完成。功能需求按可独立验证的用户行为拆分。Bug 先界定症状、复现条件和影响范围，再保留待验证的原因假设与回归场景。
+
+用 `AC-*` 编号记录要交付或修复的行为，用 `KEEP-*` 编号记录必须保留的旧行为。按所需证据选择 `acceptance_mode`，并写清前置条件和预期结果。后续的 `loctek-work` 和 `loctek-test` 用同一组编号推进工作和验收。
 
 本 skill 改造自 `mattpocock/skills@to-issues` 的 tracer-bullet issue 拆分方法，并增加中文输出和 Loctek `.changes/issues` 协议。
 

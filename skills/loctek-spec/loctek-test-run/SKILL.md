@@ -1,11 +1,15 @@
 ---
 name: loctek-test-run
-description: 执行 Loctek 功能和 Bug 验收。用户要求直接操作网页或桌面应用时，使用宿主浏览器或电脑控制工具操作真实界面并记录证据；用户要求脚本自动跑黑盒用例时，使用 Playwright。
+description: 执行具体的功能、Bug 或黑盒验收步骤。可以用宿主浏览器或电脑控制直接操作界面，也可以用 Playwright 运行脚本用例。
 ---
 
 # Loctek Test Run
 
-按 issue 或用例的验收步骤验证真实结果。执行人、环境或工具的变化不改变原有步骤和预期。
+## 作用与机制
+
+按 issue 的 `AC-*`、`KEEP-*` 或已选 `TC-*` 执行。`browser` 和 `computer` 通过宿主工具点击、输入与导航，观察实际界面。`code` 模式把黑盒用例转换为 Playwright 脚本，先校验脚本步骤，再执行并观察结果。
+
+在 `.changes/qa/exec/` 记录实际操作、版本、预期、结果和证据，复验时引用原报告。交互方式所需工具或环境不可用时记录阻塞，保留指定方式。`loctek-test` 可引用这些证据汇总 issue 的验收结论。
 
 ## 选择执行方式
 

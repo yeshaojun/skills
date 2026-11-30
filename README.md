@@ -115,25 +115,25 @@ skills/
 
 ## Loctek Spec
 
-Loctek Spec 是一套中文优先、轻治理的软件工程协作 skills，用 `.changes` 语义记录把 issue、work、test、commit、merge 串起来。默认自动、少问人，只在危险提交、权限问题、冲突合并等关键节点拦截，目标是降低 AI 合并冲突时丢功能的风险。
+Loctek Spec 把一项工作需要交付的行为、必须保留的旧行为和实际验证证据写进 `.changes/`。每次调用可以从当前任务需要的步骤开始。前序记录存在时，后续 skill 只读取与任务相关的内容，历史归档用于按需追溯。
 
-| Skill | 描述 |
-| --- | --- |
-| `loctek-init` | 初始化 `.changes`、PR 模板、CODEOWNERS、GitHub Action、Git hooks、校验脚本 |
-| `loctek-issue` | 中文版 issue 生成：功能需求拆垂直切片，bug 报告拆排查闭环 |
-| `loctek-work` | 根据 issue 执行开发、排查 bug、重构或验证，并生成 work report |
-| `loctek-commit` | 默认提交当前安全相关改动，同时生成 `.changes/intents` 和 PR 草稿 |
-| `loctek-merge` | 读取双方意图。需要覆盖一方改动时，先列出双方原决策、取舍影响和 AI 建议，等用户选定后再处理 |
-| `loctek-test` | 根据 issue、intent、merge report 生成测试计划并执行自动化测试命令，写 test report |
-| `loctek-test-req` | 测试视角的需求分析：四趟分层提取，产出带 REQ 编号的测试基线 |
-| `loctek-test-case` | 黑盒用例设计：REQ 双向追溯（覆盖≥95%）、6 类测试类型承诺、原子化用例 + 校验脚本 |
-| `loctek-test-review` | 白盒代码走查：增量 diff 分析 + 6 大类检查，量化 Pass/Fail 结论，问题回流 bug issue |
-| `loctek-test-run` | 交互验收用浏览器或电脑控制直接操作界面；脚本验收用 Playwright；记录实际结果、证据与复验 |
-| `loctek-archive` | 把已完成 issue/branch/merge 的 `.changes` 记录归档到 archive，避免活跃上下文膨胀 |
+| Skill | 什么时候用 | 怎样处理与主要产出 |
+| --- | --- | --- |
+| [`loctek-init`](./skills/loctek-spec/loctek-init/SKILL.md) | 首次接入或补装新版 | 检查权限，按模板补齐缺失文件，输出初始化报告。 |
+| [`loctek-issue`](./skills/loctek-spec/loctek-issue/SKILL.md) | 新功能、重构或 Bug 还没有可执行任务 | 写入 `.changes/issues/`，约定验收项、保留行为和验收方式。 |
+| [`loctek-work`](./skills/loctek-spec/loctek-work/SKILL.md) | 已有 issue，要开发、修复或继续推进 | 按验收项实现和复验，把过程和决策写到 `.changes/work-reports/`。 |
+| [`loctek-test`](./skills/loctek-spec/loctek-test/SKILL.md) | 要判断功能、修复或合并结果能否通过验收 | 选定验证方式和回归范围，按条目汇总证据到 `.changes/test-reports/`。 |
+| [`loctek-commit`](./skills/loctek-spec/loctek-commit/SKILL.md) | 要提交本次改动，或只准备提交资料 | 记录为什么改、必须保留什么、已经怎样验证，生成变更意图和 PR 草稿。 |
+| [`loctek-merge`](./skills/loctek-spec/loctek-merge/SKILL.md) | 要合并、rebase 或解决冲突 | 核对双方意图和实际行为。需要取舍时先给决策表，等用户选择后再处理。 |
+| [`loctek-archive`](./skills/loctek-spec/loctek-archive/SKILL.md) | 任务已完成或分支已合并，要收束活跃记录 | 预览归属和归档条件，将符合条件的记录移入 `.changes/archive/`。 |
+| [`loctek-test-req`](./skills/loctek-spec/loctek-test-req/SKILL.md) | 需要先弄清需求怎么测 | 提取业务规则、状态、依赖与异常，生成经确认的 `REQ-*` 基线。 |
+| [`loctek-test-case`](./skills/loctek-spec/loctek-test-case/SKILL.md) | 需要设计黑盒用例 | 把 `REQ-*` 转为可执行的 `TC-*`，校验需求覆盖和编号关系。 |
+| [`loctek-test-review`](./skills/loctek-spec/loctek-test-review/SKILL.md) | 需要检查实现是否符合需求 | 走查增量代码，将缺陷、依据和风险写入白盒走查报告。 |
+| [`loctek-test-run`](./skills/loctek-spec/loctek-test-run/SKILL.md) | 已有验收步骤或用例，要实际执行 | 操作浏览器或桌面，或用 Playwright 跑脚本。原始结果和证据写入 `.changes/qa/exec/`。 |
 
-测试设计子家族与 `loctek-test` 的分工：`loctek-test-req/-case` 解决"测什么、怎么设计用例"，`loctek-test-review` 解决"代码怎么走查"，`loctek-test-run` 执行交互或脚本用例，`loctek-test` 按验收项汇总实际证据及结论。QA 产物统一落在 `.changes/qa/`（req-analysis / blackbox / whitebox / exec / knowledge），其中 `qa/knowledge/` 是长期项目知识，不随 issue 归档。
+例如，给订单列表加日期筛选时，用 `loctek-issue` 约定 `AC-01` 验收筛选结果，`KEEP-01` 回归原有排序。`loctek-work` 实现后，用 `loctek-test` 按指定方式验收。如果翻页后筛选条件丢失，问题留在原 issue，修复后复验相关条目。提交把变更意图留给合并流程。如果另一分支也改了排序，`loctek-merge` 先检查两方行为能否共存，需要取舍才把表交给用户。
 
-`loctek-init` 会额外生成 `AGENTS.md`、`CLAUDE.md`、`.cursor/rules/loctek.mdc`，让 Codex、Claude Code、Cursor 等工具把关键决策沉淀到 `.changes/session-notes/`。常规 commit/merge/test 只读取活跃记录，不默认读取 `.changes/archive/`。
+有完整 QA 需求时，可以用 `loctek-test-req` 和 `loctek-test-case` 先建立需求基线与用例，或用 `loctek-test-review` 做代码走查。常规界面验收可以直接按 issue 的验收项执行。`.changes/qa/knowledge/` 保存可复用的历史经验，随后的任务可以据此补充回归项。
 
 **指定 AI 实际操作验收。** 创建任务时可说「这个功能用浏览器直接点验，不跑脚本代替」，或「修复后用电脑控制打开桌面应用，按原步骤验收」。也可在 issue 中设 `acceptance_mode: browser`（网页）或 `acceptance_mode: computer`（桌面）；其他任务可用 `code`。在测试计划写明本地或测试入口、测试角色/数据和预期。例如：「打开测试站点，选日期并翻到第二页，确认筛选条件和结果都保留」。当前宿主须能操作该界面；缺少工具、版本或环境时记录阻塞。交互证据写入 `qa/exec/`，测试报告用 `AC-*` 和 `KEEP-*` 逐条引用。
 

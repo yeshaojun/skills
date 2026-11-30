@@ -1,11 +1,15 @@
 ---
 name: loctek-test-req
-description: 测试视角的需求分析 skill。用于用户要求分析需求怎么测、从 PRD/需求文档/wiki 提取测试点、建立测试基线、梳理业务规则和状态流转、为 issue 补充测试视角验收标准时触发。通过目录驱动 + 四趟分层提取（功能面/规则面/依赖面/异常面）产出带 REQ 编号的需求测试分析报告，作为 loctek-test-case 用例设计和 loctek-test-review 一致性检查的共用基准。
+description: 从 PRD、需求文档或 issue 梳理可测试的功能、业务规则、状态、依赖和异常，建立供用例设计与代码走查使用的需求基线。
 ---
 
 # Loctek Test Req
 
-把需求文档转化为可回溯的测试基准线：识别业务分类与关联、以测试视角总结业务逻辑、提取改动功能点并绑定 REQ 编号。产出是下游两个 skill 的共用输入——`loctek-test-case` 拿它做用例章节划分与追溯分母，`loctek-test-review` 拿它做需求-代码一致性基准。
+## 作用与机制
+
+按需求目录检查范围，依次提取功能、业务规则与状态、外部依赖、异常场景。给每条可验证的需求分配 `REQ-*` 编号，并把有歧义或缺少预期的条目列为待确认问题。
+
+基线写入 `.changes/qa/req-analysis/`，经用户确认后交给 `loctek-test-case` 衡量需求覆盖，交给 `loctek-test-review` 核对实现。它也可以为 issue 补充验收标准。
 
 ## 与 loctek-issue 的分工
 

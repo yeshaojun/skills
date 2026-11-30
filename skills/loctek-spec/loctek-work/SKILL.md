@@ -1,11 +1,15 @@
 ---
 name: loctek-work
-description: 按 Loctek issue 执行开发、排查 bug、重构或验证的工作流 skill。用于用户要求“根据某个 .changes/issues issue 开发/实现/修复/排查/继续做”、需要从 issue 验收标准出发探索代码、制定实现计划、修改代码、记录 work report、准备测试和提交时触发。承接 loctek-issue，产出 .changes/work-reports，并为 loctek-test 和 loctek-commit 提供上下文。
+description: 按已有 Loctek issue 开发功能、排查并修复 Bug、执行重构或继续未完工作。根据验收项和保留行为实施，记录进展并组织复验。
 ---
 
 # Loctek Work
 
-按 issue 做真实工作：理解、排查、实现、验证、记录。它承接 `loctek-issue`，并为 `loctek-test` 和 `loctek-commit` 准备上下文。
+## 作用与机制
+
+从 `.changes/issues/` 选出本次任务，按范围、验收项和必须保留的行为探索代码。功能任务逐步实现可观察的行为。Bug 任务先尝试复现，用证据缩小原因，再针对原因修改。
+
+把实施步骤、关键决策、已验证和待验证的事项写入 `.changes/work-reports/`，供后续测试与提交使用。验收失败时回到同一任务修复并复验。必需验收和回归均通过后，在 issue 中关联测试报告，再标记完成。
 
 ## 工作流
 

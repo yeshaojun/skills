@@ -1,11 +1,15 @@
 ---
 name: loctek-merge
-description: 意图感知的 Git 合并和冲突解决 skill。用于用户要求合并分支、rebase、解决 merge conflict、避免 AI 合并时丢功能时触发。基于 mattpocock/skills 的 resolving-merge-conflicts 流程，增强为先读取 .changes/issues、.changes/intents、commit messages 和 PR 说明，再分析语义冲突、解决文本冲突、生成 .changes/merge-reports。需要覆盖一方改动时，先展示双方决策、AI 建议及影响，请用户选择。
+description: 合并分支、rebase 或处理 Git 冲突时，核对双方需要保留的行为。需要舍弃一方改动或无法确认两方行为能共存时，先给取舍表，再等用户选择。
 ---
 
 # Loctek Merge
 
-合并时先合并“业务意图”，再合并文本。不要只看 `<<<<<<<` 冲突块。
+## 作用与机制
+
+从共同祖先比较双方的改动，并用 issue、提交意图、PR 和决策记录解释各自要实现或保留的行为。Git 能自动合并文件时，仍要核对实际结果是否丢失某一方的功能或回归保护。
+
+如果必须舍弃一方改动，或无法确认两方行为都能保留，逐项列出双方改动、原决策与来源、可选方案及其影响、AI 建议和理由，等待用户选择后再处理对应部分。把选择、实际处理和验证结果写入 `.changes/merge-reports/`，供复验使用。
 
 本 skill 改造自 `mattpocock/skills@resolving-merge-conflicts`，加入 Loctek `.changes` 语义记录和 merge report。
 

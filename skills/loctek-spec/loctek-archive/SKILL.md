@@ -1,13 +1,15 @@
 ---
 name: loctek-archive
-description: 归档 Loctek .changes 活跃记录的 skill。用于用户要求清理、归档、收束已完成 issue、已合并分支、PR/merge/test 后的语义记录，或担心 .changes 文档越来越多影响 AI 合并上下文时触发。默认先 dry-run，能高置信度匹配 issue/branch 时自动归档，不能确定时给出明确的手动归档命令和原因。
+description: 整理已经完成的 issue 或已合并分支的 Loctek 记录。先预览拟移动的文件和归档条件，再按归属将记录移入历史目录。
 ---
 
 # Loctek Archive
 
-把已经完成、已合并、已验证的 Loctek 记录从活跃目录移到 `.changes/archive/`，让后续 merge 只读取当前上下文，避免历史文档越积越多。
+## 作用与机制
 
-归档是整理上下文，不是删除证据。归档后的记录默认不参与 commit/merge/test 的常规读取；只有追溯历史时才进入 archive。
+根据 issue 编号、分支或合并报告匹配相关记录。先用 dry-run 列出拟移动的文件，检查工作状态和归档条件。声明 `acceptance_mode` 的已完成 issue 还要有通过的验收报告。
+
+归属明确且检查通过时，将相关文件移入 `.changes/archive/` 并建立索引。归属不明或验收未完成时，记录原因并保留在活跃目录。`qa/knowledge/` 继续作为后续任务可读取的长期知识。
 
 ## 工作流
 

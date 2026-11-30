@@ -1,13 +1,15 @@
 ---
 name: loctek-commit
-description: commit-first 的语义提交 skill。用于用户要求提交代码、生成 commit、提交当前改动、生成 commit message、生成 .changes/intents、生成 PR 描述、或检查提交是否说明 why/what/preserve/validation/risks 时触发。默认读取当前工作区改动并提交安全相关文件，除非用户明确要求 --prepare、不提交、--exclude 排除文件或 --only 限定文件；自动生成中文 change intent 和 PR 草稿，避免后续 AI 合并时丢失业务意图。
+description: 提交本次相关改动，并记录为什么改、需要保留什么以及怎样验证。也支持只准备提交说明、变更意图和 PR 草稿。
 ---
 
 # Loctek Commit
 
-默认完成一次语义提交：选择相关改动、生成 intent、生成 PR 草稿、生成 commit message，并执行 `git commit`。只有用户明确要求“只准备/不要提交”时才停在 prepare 模式。
+## 作用与机制
 
-本 skill 采用轻治理：能自动提交就提交；缺少测试报告不阻止 commit，但必须在 intent 里记录验证状态。真正强门禁放在 merge/PR 阶段。
+从 Git 改动、关联 issue、工作记录和测试证据提炼变更意图。生成 `.changes/intents/` 下的变更意图、`.changes/pr/` 下的 PR 草稿和提交信息，供后续合并追溯。尚未执行的验证如实记入意图。
+
+用户要求提交时，先检查提交范围和暂存区，按明确的文件清单提交相关改动和记录。只准备草稿时使用 `--prepare`。缺少测试报告时仍可提交，验证状态随改动记录。
 
 ## 工作流
 

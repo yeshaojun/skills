@@ -1,11 +1,15 @@
 ---
 name: loctek-init
-description: 初始化 Loctek Spec 工程治理文件。用于用户要求给一个现有或新项目添加 .changes 语义记录、PR 模板、CODEOWNERS、GitHub Actions、Git hooks、commit intent 校验、AI 合并/测试流程基础设施时触发。默认只新增 Loctek 独立文件，不改业务代码，不覆盖已有文件。
+description: 为新项目初始化 Loctek，或为已有项目补装新版的 .changes 目录、校验脚本和协作模板。适用于首次接入、重新初始化和检查项目已装组件。
 ---
 
 # Loctek Init
 
-初始化项目的 Loctek Spec 基础设施，让后续 `loctek-issue`、`loctek-commit`、`loctek-merge`、`loctek-test` 可以共享同一套 `.changes` 语义记录。
+## 作用与机制
+
+把项目需要的 Loctek 文件补齐，让任务、实施、测试、提交和合并都能通过 `.changes/` 传递记录。运行初始化脚本前先检查目标项目和写入权限。脚本从模板补齐缺失文件，并列出已创建和已跳过的路径。
+
+重新初始化时，根据本次输出识别仍使用旧版的文件，再决定如何把新版检查接入项目已有流程。初始化提供 hook 模板和安装脚本，实际安装是独立步骤。首次运行写入 `.changes/init-report.md`。已有报告时，以本次命令输出为准。
 
 ## 工作流
 
@@ -29,7 +33,7 @@ sudo chown -R "$(id -u):$(id -g)" .changes tools/loctek
 sudo node "<skill-dir>/scripts/loctek-init.mjs" . --fix-permissions
 ```
 
-5. 读取输出的 `.changes/init-report.md`。
+5. 查看本次命令输出的初始化报告。首次运行也会保存为 `.changes/init-report.md`。
 6. 如果脚本跳过了已有文件，不要强行覆盖。说明哪些文件需要人工合并。
 7. 建议用户运行：
 
@@ -40,9 +44,8 @@ node tools/loctek/install-git-hooks.mjs
 
 ## 写入原则
 
-- 默认只新增文件和目录。
-- 不修改业务代码。
-- 不覆盖已有项目配置。
+- 对已有配置、模板和脚本按原文件保留，并在报告中标为跳过。
+- `AGENTS.md` 和 `CLAUDE.md` 是追加规则的特例。存在且尚无 `Loctek Spec` 标记时，脚本会追加规则。运行前检查项目规则与符号链接。
 - 不要用 `sudo` 初始化普通用户开发的项目；否则 `.changes` 可能变成 root-owned，后续 commit 无法写 intent/PR 记录。
 - 如果已有 GitHub workflow、PR 模板、CODEOWNERS 或 hook，生成报告并说明如何合并。
 - 初始化后提醒配置分支保护：PR 必须通过 CI，不能直接 push 到主干。
@@ -55,6 +58,7 @@ node tools/loctek/install-git-hooks.mjs
   config.yml
   README.md
   issues/
+  work-reports/
   intents/
   merge-reports/
   test-reports/
@@ -63,6 +67,12 @@ node tools/loctek/install-git-hooks.mjs
   archive/
   adr/
   releases/
+  qa/
+    req-analysis/
+    blackbox/
+    whitebox/
+    exec/
+    knowledge/
 .cursor/
   rules/loctek.mdc
 .github/
@@ -85,12 +95,12 @@ tools/loctek/
 ## 完成标准
 
 - `.changes/config.yml` 存在。
-- `.changes/init-report.md` 记录了 created/skipped 文件。
+- 本次初始化报告记录新增和跳过的文件。
 - `node tools/loctek/check-permissions.mjs` 通过，确认 `.changes` 和 `tools/loctek` 可写。
 - `.changes/session-notes/` 和 `.changes/archive/` 存在。
 - `AGENTS.md`、`CLAUDE.md`、`.cursor/rules/loctek.mdc` 在不存在时被创建，用于让不同 AI 工具沉淀关键决策。
 - 如果项目存在 `openspec/`，报告里要提示其 `specs/` 与活跃 `changes/` 会作为补充上下文读取，但不会被 Loctek 覆盖。
-- PR 模板包含 Why、What Changed、Behavior To Preserve、Validation、Risks。
+- 新生成的 PR 模板包含 Why、What Changed、Behavior To Preserve、Validation、Risks。已有模板时，报告说明如何接入相应校验。
 - `tools/loctek/validate-intent.mjs` 和 `tools/loctek/validate-acceptance.mjs` 可以执行。
 - `tools/loctek/archive.mjs` 可以 dry-run。
 - 没有覆盖用户已有文件。
