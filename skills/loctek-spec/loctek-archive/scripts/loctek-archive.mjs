@@ -20,6 +20,7 @@ const safetyIssues = safetyCheck(candidates);
 if (safetyIssues.length && !options.force) {
   fail("Archive is not safe to run automatically. Resolve these items or use --force after manual review.", safetyIssues);
 }
+if (!options.force) checkAcceptance(candidates);
 const archiveRoot = join(repo, ".changes", "archive", monthStamp(), archiveSlug(criteria));
 const moves = candidates.map((file) => ({
   from: file.path,
@@ -133,15 +134,29 @@ function collectCandidates(criteria) {
   return uniqueBy(files, (file) => file.rel).sort((a, b) => a.rel.localeCompare(b.rel));
 }
 
+function checkAcceptance(files) {
+  const participating = files.filter((file) => file.rel.startsWith(".changes/issues/") && /^acceptance_mode:/m.test(file.text));
+  if (!participating.length) return;
+  const validator = join(repo, "tools/loctek/validate-acceptance.mjs");
+  if (!existsSync(validator)) fail("Acceptance validator is missing. Run the current loctek-init to add it before archiving.");
+  try {
+    execFileSync(process.execPath, [validator, repo, ...participating.map((file) => basename(file.path))], { stdio: "inherit" });
+  } catch (error) {
+    fail(`Cannot archive issues with unverified acceptance: ${error.message}`);
+  }
+}
+
 function safetyCheck(files) {
   const issues = [];
   for (const file of files) {
     if (!file.rel.startsWith(".changes/issues/")) continue;
-    const status = extract(file.text, /^status:\s*(.+)$/m).toLowerCase();
-    if (["draft", "in_progress", "open", "todo"].includes(status)) {
+    const status = extract(file.text, /^status:\s*(.+)$/m);
+    const optedIn = /^acceptance_mode:/m.test(file.text);
+    const normalized = status.replace(/^("|')(.*)\1$/, "$2");
+    if (optedIn ? !["complete", "completed", "done", "closed"].includes(normalized) : ["draft", "in_progress", "open", "todo"].includes(status.toLowerCase())) {
       issues.push(`${file.rel} status is ${status}.`);
     }
-    if (/- \[ \]/.test(file.text)) {
+    if (!optedIn && /- \[ \]/.test(file.text)) {
       issues.push(`${file.rel} still has unchecked checklist items.`);
     }
   }
@@ -157,10 +172,13 @@ function matchesCriteria(file, criteria) {
 }
 
 function matchesIssue(file, issue) {
-  const lowerRel = file.rel.toLowerCase();
-  const lowerText = file.text.toLowerCase();
-  const issueLower = issue.toLowerCase();
-  return lowerRel.includes(issueLower) || lowerRel.includes(sanitize(issue)) || lowerText.includes(issueLower);
+  // An explicit owner takes precedence over references to related issues.
+  const field = file.dir === "issues" ? "id" : "issue";
+  const frontmatter = file.text.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)?.[1] || "";
+  const owners = fieldValues(frontmatter, field).map((value) => value.toUpperCase());
+  if (owners.some((owner) => /^ISSUE-\d+$/.test(owner))) return owners.includes(issue);
+  const mentions = `${file.rel}\n${file.text}`.toUpperCase().match(/\bISSUE-\d+\b/g) || [];
+  return mentions.includes(issue);
 }
 
 function matchesBranch(file, branch) {

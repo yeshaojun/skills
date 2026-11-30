@@ -12,6 +12,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
+      - name: Validate completed issue acceptance records
+        run: node tools/loctek/validate-acceptance.mjs
       - name: Validate PR intent fields
         run: node tools/loctek/validate-intent.mjs --pr-body "$PR_BODY"
         env:

@@ -13,7 +13,7 @@ Use it to preserve intent:
   - `qa/req-analysis/`: test-oriented requirement analysis and REQ baselines.
   - `qa/blackbox/`: black-box test case sets with coverage reports.
   - `qa/whitebox/`: white-box walkthrough reports.
-  - `qa/exec/`: automated case execution reports and evidence.
+  - `qa/exec/`: interactive or scripted execution reports and evidence.
   - `qa/knowledge/`: long-lived project QA knowledge (historical bug lists, DB notes). Never archived with issues.
 - `pr/`: PR body drafts.
 - `session-notes/`: lightweight AI session decisions, implementation reasoning, rejected approaches, and merge-preserve notes.
@@ -22,6 +22,8 @@ Use it to preserve intent:
 - `releases/`: release notes and rollback plans.
 
 Do not keep one shared mutable file for all changes. Prefer one small file per issue, change, merge, or test run.
+
+Issues that declare `acceptance_mode` link a passing `acceptance_report` before closing. `node tools/loctek/validate-acceptance.mjs` checks the link and required results; it does not run product tests.
 
 Normal AI work should read active directories only. Do not read `archive/` unless tracing historical decisions.
 

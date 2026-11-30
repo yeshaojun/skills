@@ -45,7 +45,7 @@ openspec/specs/
 openspec/changes/<active-change>/
 ```
 
-只读取与当前 issue 相关的上下文，避免把无关历史带入实现。
+只读取与当前 issue 相关的上下文。按模块或症状检索 `.changes/qa/knowledge/`（若无则查 `docs/qa/`），把相关历史问题落实到本次实现和回归检查；无需遍历归档。
 
 ### 3. 建立工作记录
 
@@ -81,7 +81,7 @@ node "<skill-dir>/scripts/loctek-work.mjs" . ".changes/issues/<issue-file>.md"
 - 要改哪些模块。
 - 为什么这样改。
 - 哪些行为不能动。
-- 哪些验收标准会被覆盖。
+- 每个 `AC-*` 和 `KEEP-*` 使用什么方式验收，怎样观察结果；按 issue 的 `acceptance_mode` 或用户本轮指定的方式执行。
 - 需要补哪些测试。
 
 如果发现 issue 本身拆错了、验收标准不清、需要产品/架构决策，优先在 work report 写明建议；只有会导致错误实现时才停止并回到 `loctek-issue` 更新 issue。
@@ -91,7 +91,7 @@ node "<skill-dir>/scripts/loctek-work.mjs" . ".changes/issues/<issue-file>.md"
 按 issue 的最小闭环完成工作：
 
 - 新功能：实现一条可演示的端到端路径。
-- bug：先复现或定位根因，再修复，再补回归验证。
+- Bug 修复：尽可能先记录原始案例的失败；修复后在同一场景复验，并补有价值的回归测试。无修复前基线时记录原因，仍须用原始条件或等效场景验收；缺少足以验证修复的证据就保持未完成。
 - 重构：先保护现有行为，再做小步迁移。
 
 不要把不属于当前 issue 的顺手优化塞进来。
@@ -133,13 +133,15 @@ bug 还要写：
 
 完成实现后：
 
-1. 使用 `loctek-test` 生成/运行测试计划。
-2. 使用 `loctek-commit` 生成 intent 和 PR 草稿。
-3. 如果 issue 没做完，在 work report 里写清楚剩余工作。
+1. 用 `loctek-test` 对照每个编号验证；若指定 `browser` 或 `computer`，按 `loctek-test-run` 的交互方式实际操作并记录结果。Work report 链接验收报告即可，不复制证据表。
+2. 当前验收项失败：保留失败证据，继续修复并在新版本重跑原失败条目和受影响的回归检查。独立缺陷才按问题回流规则另建 Bug issue；修复后用原报告的用例或步骤复验并回填新报告链接。
+3. 只有必需条目全部通过才勾选验收和保留行为、标记 issue 完成，并在 issue frontmatter 写入 `acceptance_report` 指向通过的测试报告。有 `fail`、`blocked` 或 `not_run` 时，保留 issue 活跃并写明剩余工作。
+4. 归档前判断是否需沉淀：单例优先留回归测试；重复出现或可跨任务复用的验证经验，更新或新增 `.changes/qa/knowledge/` 条目（适用范围、触发情形、检查方式、证据链接）；架构决定留在 ADR。已有规则或无新增经验时不建记录。
+5. 已获授权提交时，用 `loctek-commit` 生成 intent 和 PR 草稿，引用验证结论。
 
 如果用户没有显式使用 `loctek-work`，项目级 AI 规则仍应把关键决策写进 `.changes/session-notes/`。当你正在维护 work report 时，优先写 work report，避免重复写两处。
 
-普通改动可以提交后再补更完整测试；高风险改动先触发 `loctek-test`。
+普通改动可以提交进度；所需验收通过前，不能据此关闭任务。如果还未安装 `loctek-test-run`，交互验收按相同的方式选择宿主界面工具；无此能力则记为 `blocked`。
 
 ## 完成标准
 

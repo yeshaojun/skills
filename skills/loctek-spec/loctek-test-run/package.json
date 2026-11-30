@@ -1,7 +1,7 @@
 {
   "name": "loctek-test-run",
   "version": "0.1.0",
-  "description": "High-fidelity black-box case execution: parse cases to JSON, generate Playwright specs with 1:1 mirror checking, attribution-based self-healing, and bug reflux to .changes issues.",
+  "description": "Interactive browser and desktop acceptance or scripted Playwright case execution with evidence and defect follow-up.",
   "main": "SKILL.md",
   "license": "MIT",
   "files": [

@@ -117,6 +117,7 @@ writeNewOrAppend("CLAUDE.md", template("CLAUDE.md"), "Loctek Spec");
 writeNew(".cursor/rules/loctek.mdc", template("cursor-loctek.mdc"));
 writeNew("CODEOWNERS", template("CODEOWNERS"));
 writeNew("tools/loctek/validate-intent.mjs", template("validate-intent.mjs"));
+writeNew("tools/loctek/validate-acceptance.mjs", template("validate-acceptance.mjs"));
 writeNew("tools/loctek/collect-context.mjs", template("collect-context.mjs"));
 writeNew("tools/loctek/check-permissions.mjs", template("check-permissions.mjs"));
 writeNew("tools/loctek/archive.mjs", template("archive.mjs"));

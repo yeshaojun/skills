@@ -17,6 +17,9 @@ function git(args) {
 const current = git(["branch", "--show-current"]) || "unknown";
 const base = git(["merge-base", "HEAD", target]);
 const conflicted = git(["diff", "--name-only", "--diff-filter=U"]);
+const head = git(["rev-parse", "--verify", "HEAD"]);
+const targetCommit = git(["rev-parse", "--verify", `${target}^{commit}`]);
+const incoming = git(["rev-parse", "--verify", "-q", "REBASE_HEAD"]) || git(["rev-parse", "--verify", "-q", "MERGE_HEAD"]);
 const currentFiles = base ? git(["diff", "--name-status", `${base}..HEAD`]) : "";
 const targetFiles = base ? git(["diff", "--name-status", `${base}..${target}`]) : "";
 const currentLog = base ? git(["log", "--reverse", "--format=%h %s", `${base}..HEAD`]) : "";
@@ -41,11 +44,13 @@ status: draft
 
 ## 合并目标
 
-将 ${current} 合并到 ${target}，并保留双方语义意图。
+核对 ${current} 与 ${target} 的改动，确认需要保留的行为。
 
 ## Git 上下文
 
 - merge-base: ${base || "unknown"}
+- HEAD: ${head || "unknown"}
+- 目标引用提交: ${targetCommit || "unknown"}${incoming ? `\n- 正在处理的合并或重放提交: ${incoming}` : ""}
 
 ### 当前分支提交
 
@@ -101,9 +106,16 @@ TODO: 对比双方 changed files，列出语义冲突候选。
 
 TODO
 
+## 待确认的冲突取舍
+
+需要覆盖或舍弃一方改动时，按行为逐项填表，展示给用户后等待选择。没有此类冲突时写「无」。
+
+| 编号 / 文件与行为 | 分支 A 的改动、当时决策和来源 | 分支 B 的改动、当时决策和来源 | 可选项与影响 | AI 建议和理由 | 用户选择 |
+| --- | --- | --- | --- | --- | --- |
+
 ## 冲突解决记录
 
-TODO
+记录实际采纳的选项、保留或舍弃的行为和验证方式。
 
 ## 合并后验证清单
 
@@ -134,8 +146,12 @@ node tools/loctek/archive.mjs . --from-merge-report ${relative(reportPath, repo)
 如果记录混杂或 issue 未完成，不要自动归档；保留活跃记录并在这里写明原因。
 `;
 
-if (!existsSync(reportPath)) writeFileSync(reportPath, report);
-console.log(`Created ${relative(reportPath, repo)}`);
+if (existsSync(reportPath)) {
+  console.log(`Using existing ${relative(reportPath, repo)}`);
+} else {
+  writeFileSync(reportPath, report, { flag: "wx" });
+  console.log(`Created ${relative(reportPath, repo)}`);
+}
 
 function sanitize(value) {
   return value.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "unknown";

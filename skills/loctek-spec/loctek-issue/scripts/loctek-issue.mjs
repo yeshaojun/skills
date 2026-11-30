@@ -5,11 +5,17 @@ import { relative as pathRelative, resolve, join } from "node:path";
 const repo = process.argv[2] || process.cwd();
 const args = process.argv.slice(3);
 const isBug = args.includes("--bug") || args.includes("--kind=bug");
-const title = args.filter((arg) => arg !== "--bug" && !arg.startsWith("--kind=")).join(" ") || (isBug ? "待排查问题" : "待拆分需求");
+const modeArgs = args.filter((arg) => arg === "--acceptance" || arg.startsWith("--acceptance="));
+const mode = modeArgs.length ? modeArgs[0].slice("--acceptance=".length) : "code";
+if (modeArgs.length > 1 || !["code", "browser", "computer"].includes(mode)) {
+  console.error("Use --acceptance=code|browser|computer once.");
+  process.exit(1);
+}
+const title = args.filter((arg) => arg !== "--bug" && !arg.startsWith("--kind=") && !modeArgs.includes(arg)).join(" ") || (isBug ? "待排查问题" : "待拆分需求");
 const issuesDir = join(repo, ".changes", "issues");
 mkdirSync(issuesDir, { recursive: true });
 
-const id = nextIssueId(issuesDir);
+const id = nextIssueId(issuesDir, join(repo, ".changes", "archive"));
 const slug = sanitize(title).slice(0, 60) || "issue";
 const path = join(issuesDir, `${id.toLowerCase()}-${slug}.md`);
 
@@ -31,6 +37,7 @@ issue_kind: feature
 slice_type: AFK
 risk: medium
 status: draft
+acceptance_mode: ${mode}
 ---
 
 # ${title}
@@ -53,7 +60,7 @@ TODO: 描述端到端行为，不按层拆任务。
 
 ## 验收标准
 
-- [ ] TODO
+- [ ] AC-01：TODO，写明用户入口、操作和可观察的结果。
 
 ## 被阻塞
 
@@ -69,11 +76,11 @@ TODO
 
 ## 必须保留的行为
 
-TODO
+- [ ] KEEP-01：TODO，写明受影响且应继续成立的行为；没有则写“无”。
 
 ## 测试计划
 
-TODO
+TODO: 指定测试入口、前置条件、测试数据和验证步骤。界面验收注明本地/测试环境的 URL 或应用名。
 
 ## 回滚考虑
 
@@ -89,6 +96,7 @@ issue_kind: bug
 slice_type: AFK
 risk: medium
 status: draft
+acceptance_mode: ${mode}
 ---
 
 # ${title}
@@ -123,8 +131,7 @@ TODO: 只修什么；明确不做哪些顺手重构或功能优化。
 
 ## 验收标准
 
-- [ ] 原始症状被修复或根因被明确定位。
-- [ ] 修复不改变必须保留的既有行为。
+- [ ] AC-01：同一复现路径在修复后符合期望；补齐修复前失败的证据，或注明缺少基线的原因。仅排查的任务单独定义交付物，不以定位根因代替修复验收。
 
 ## 被阻塞
 
@@ -140,11 +147,11 @@ TODO
 
 ## 必须保留的行为
 
-TODO
+- [ ] KEEP-01：TODO，写明受影响且应继续成立的行为；没有则写“无”。
 
 ## 回归测试计划
 
-TODO: 自动化测试、手工验证、日志/监控验证。
+TODO: 原始复现的重跑方式、回归检查、用到的环境和测试数据。
 
 ## 需要补充的信息
 
@@ -156,14 +163,22 @@ TODO
 `;
 }
 
-function nextIssueId(dir) {
-  let max = 0;
-  try {
-    for (const name of readdirSync(dir)) {
-      const match = name.match(/^issue-(\d+)/i);
-      if (match) max = Math.max(max, Number(match[1]));
+function nextIssueId(active, archive) {
+  const names = readdirSync(active);
+  if (existsSync(archive)) {
+    for (const month of readdirSync(archive, { withFileTypes: true }).filter((entry) => entry.isDirectory())) {
+      const monthDir = join(archive, month.name);
+      for (const record of readdirSync(monthDir, { withFileTypes: true }).filter((entry) => entry.isDirectory())) {
+        const archivedIssues = join(monthDir, record.name, "issues");
+        if (existsSync(archivedIssues)) names.push(...readdirSync(archivedIssues));
+      }
     }
-  } catch {}
+  }
+  let max = 0;
+  for (const name of names) {
+    const match = name.match(/^issue-(\d+)(?:-|\.)/i);
+    if (match) max = Math.max(max, Number(match[1]));
+  }
   return `ISSUE-${String(max + 1).padStart(3, "0")}`;
 }
 

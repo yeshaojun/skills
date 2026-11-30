@@ -1,6 +1,6 @@
 ---
 name: loctek-test
-description: 意图感知的测试计划和执行 skill。用于用户要求根据代码改动、issue、commit intent、merge report 生成测试计划，运行单元测试、集成测试、E2E、lint、typecheck、build，或验证合并后功能没有丢失时触发。参考成熟 webapp-testing 的 Playwright 验证思路，同时支持多语言项目的测试命令发现。与测试设计子家族分工：本 skill 执行项目自动化测试命令并写统一 test report；需求分析用 loctek-test-req，用例设计用 loctek-test-case，代码走查用 loctek-test-review，用例自动执行用 loctek-test-run。
+description: 按 Loctek issue、intent 和 merge report 验收功能、Bug 修复及回归。选择项目测试命令，或按指定方式交给 loctek-test-run 操作浏览器、桌面应用；逐项记录证据与结论，区分通过、失败、阻塞和未执行。
 ---
 
 # Loctek Test
@@ -56,7 +56,7 @@ git diff --name-status HEAD~1..HEAD
 - 公共组件、路由、状态管理：中高风险。
 - 文案、样式、配置：按影响面判断。
 
-从 intent 的“必须保留的行为”里提取回归测试点。
+从 issue 提取 `AC-*` 和 `KEEP-*`，再从 intent 和 merge report 补充回归检查。优先使用用户本轮明确指定的方式，否则用 issue 的 `acceptance_mode`；旧 issue 未填写时沿用原测试计划。用户要改变 issue 的必需方式时，在 issue 记录变更依据，再按新方式验收。
 
 ### 4. 选择测试
 
@@ -68,13 +68,7 @@ git diff --name-status HEAD~1..HEAD
 4. E2E/smoke 测试。
 5. lint/typecheck/build。
 
-前端 Web 验证可借鉴 Playwright 的 reconnaissance-then-action：
-
-- 启动本地服务。
-- 等待页面加载稳定。
-- 先截图/读 DOM。
-- 再按发现的 selector 操作。
-- 记录 console/network 错误。
+指定 `browser` 或 `computer` 时，用当前宿主提供的界面工具，按 `loctek-test-run` 的交互验收走实际用户路径；没有安装它时仍可按本规则直接验收。用本地或授权测试环境，确认运行的是待验收版本；从实际界面点击、输入、导航，记录每项可观察结果。不生成或执行测试脚本来替代界面操作，不直调接口、查库或注入状态来代做用户步骤。缺少工具、版本、访问权限、测试数据或可观察结果时，明确记 `blocked`，不自动切换方式。代码检查只作为补充。
 
 ### 5. 执行测试
 
@@ -97,7 +91,7 @@ cargo test
 轻量规则：
 
 - 普通改动：优先跑精准测试；没有合适命令时记录未运行原因即可。
-- 高风险改动：必须至少有一种验证路径，自动化测试、构建、手工验证或明确的阻塞原因。
+- 高风险改动：选择能观察相关行为的验证路径，缺乏条件记为阻塞；构建或静态检查通过不能作为行为验收通过。
 - merge 后验证：比普通 commit 更严格，必须覆盖双方 intent 中的关键行为。
 
 ### 6. 写测试报告
@@ -105,14 +99,16 @@ cargo test
 写入：
 
 ```text
-.changes/test-reports/<date>-<branch>.md
+.changes/test-reports/<date>-<issue-id>-<run>.md（无 issue 时沿用按分支命名）
 ```
 
 可以先用脚本生成改动文件、检测到的测试命令和报告骨架：
 
 ```bash
-node "<skill-dir>/scripts/loctek-test.mjs" .
+node "<skill-dir>/scripts/loctek-test.mjs" . .changes/issues/<issue-file>.md
 ```
+
+有 issue 时可在脚本命令末尾传入 issue 文件路径，生成带编号的报告草稿；复验生成新报告并引用原报告。`status` 表示报告是否写完，`verdict` 表示必需验收是否通过。下表每个编号只保留一条最终结果；多种检查可以在证据中引用，`方式` 填实际执行的 `code`、`browser` 或 `computer`。行内不要使用 `|`。
 
 模板：
 
@@ -120,10 +116,20 @@ node "<skill-dir>/scripts/loctek-test.mjs" .
 ---
 type: test-report
 branch: feature/x
+issue: ISSUE-001
 status: complete
+verdict: pass
+tested_version: <提交、构建号，或提交加未提交的改动标识>
 ---
 
 # Test Report
+
+## 逐项验收
+
+| 条目 | 方式 | 结果 | 实际结果与证据 |
+| --- | --- | --- | --- |
+| AC-01 | browser | pass | 提交后详情页显示已保存；见交互报告对应条目 |
+| KEEP-01 | browser | pass | 重新打开既有记录，原字段和值保留；见交互报告对应条目 |
 
 ## 影响分析
 
@@ -142,9 +148,11 @@ status: complete
 ## 归档建议
 ```
 
+条目和总体结论使用 `pass`、`fail`、`blocked`、`not_run`。必需项有失败则总体为 `fail`；否则有阻塞则为 `blocked`，有未执行则为 `not_run`；全部有证据才是 `pass`。记录测试环境和版本；代码或构建再变更后，复查旧证据是否仍适用并重跑受影响的条目。对 Bug 修复记录同一复现条件下的前后结果；缺少旧基线须说明，并以原路径（或等效场景）复验修复版本。
+
 ### 7. 归档提示
 
-当测试报告确认某个 issue 已完成时，默认自动尝试归档：先给出并执行 dry-run 命令：
+当必需验收及保留行为通过、issue 已勾选条目并通过 `acceptance_report` 引用本次报告、且符合项目归档条件时，先执行归档 dry-run。失败或未验收的任务留在活跃目录。
 
 ```bash
 node tools/loctek/archive.mjs . --issue ISSUE-001 --dry-run
@@ -164,5 +172,5 @@ dry-run 结果只包含已完成工作，且归档脚本没有提示 issue 未�
 - 高风险行为有验证路径；普通改动可以有明确未运行原因。
 - 命令输出被总结到报告。
 - 未运行测试必须写原因。
-- 发现 bug 后优先补回归测试。
+- 当前验收缺陷回到原 issue 修复，重跑原用例及相关回归；独立缺陷才按项目规则另立 Bug issue。
 - 已对完成的 issue 给出自动归档或手动归档建议。

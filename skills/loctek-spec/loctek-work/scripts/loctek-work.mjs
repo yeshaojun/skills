@@ -82,7 +82,7 @@ TODO: 记录改了什么、为什么这样改。
 
 ## Acceptance Criteria
 
-TODO: 逐条复制 issue 的验收标准，并标记完成情况。
+TODO: 关联 issue 的 AC 编号、总体判定和测试报告；无需复制证据表。
 
 ## Tests
 
@@ -96,7 +96,7 @@ ${changed || status || "No working tree changes at report creation time."}
 
 ## Behavior Preserved
 
-TODO: 记录必须保留的行为是否仍然成立。
+TODO: 引用测试报告中对应的 KEEP 编号及未解决项。
 
 ## Bug Details
 
@@ -118,7 +118,7 @@ TODO
 
 ## Follow-ups
 
-TODO
+TODO: 记录仍需复验的条目，或引用新增的回归测试、项目知识、ADR。
 `;
 
 if (!existsSync(outPath)) writeFileSync(outPath, report);

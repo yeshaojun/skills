@@ -58,6 +58,7 @@ id: ISSUE-001
 issue_kind: feature
 status: draft
 risk: medium
+acceptance_mode: code
 ---
 
 # 标题
@@ -66,6 +67,7 @@ risk: medium
 ## 目标
 ## 非目标
 ## 验收标准
+## 必须保留的行为
 ## 影响范围
 ## 预计改动区域
 ## 风险点
@@ -83,6 +85,7 @@ id: ISSUE-002
 issue_kind: bug
 status: draft
 risk: medium
+acceptance_mode: code
 ---
 
 # 标题
@@ -100,6 +103,16 @@ risk: medium
 ## 需要补充的信息
 ## 回滚考虑
 ```
+
+### Acceptance and retest
+
+New issues use `acceptance_mode: code`, `browser`, or `computer`. Use numbered checkboxes `AC-01: …` under `## 验收标准` and `KEEP-01: …` under `## 必须保留的行为`; use `无` if no existing behavior requires protection. Keep IDs stable while work is in progress. Legacy issues without the new field remain valid.
+
+`loctek-test` owns the verdict. Its report links the issue via `issue: ISSUE-001`, records `tested_version`, and uses the `## 逐项验收` table `条目 | 方式 | 结果 | 实际结果与证据`. The result and `verdict` values are `pass`, `fail`, `blocked`, or `not_run`; `status: complete` indicates the report is written. Commit may record progress. Closing an issue requires checked items and `acceptance_report: .changes/test-reports/<report>.md`, pointing to a complete, passing report with a matching mode and evidence for each item. The validator checks record structure; judging whether an observation proves the behavior remains part of acceptance and review.
+
+In `browser` or `computer` mode, exercise the actual interface in an authorized local or test environment using the host's interaction tools. If unavailable, report `blocked`; additional code tests cannot replace required interaction. Preserve the original failed evidence and rerun the same scenario after a fix on the new version. Keep failures of the current acceptance criteria in the active issue; file unrelated defects separately under the project's reflux rules.
+
+Before closing, keep a regression test for concrete failures where practical. Promote lessons that affect multiple tasks to `.changes/qa/knowledge/` with scope, trigger, reusable check, and evidence, or use an ADR for an architecture decision. Work and QA read the relevant knowledge before planning; no knowledge entry is required when there is nothing reusable to add.
 
 ### Commit Intent
 
@@ -183,6 +196,7 @@ status: draft
 ## 目标分支必须保留
 ## 共同修改文件
 ## 潜在语义冲突
+## 待确认的冲突取舍
 ## 冲突解决记录
 ## 合并后验证清单
 ## 剩余风险
@@ -232,8 +246,8 @@ QA-specific rules:
 
 - `qa/req-analysis/` REQ baselines are the shared denominator for case coverage and the consistency baseline for white-box review. Confirm with the user before downstream skills consume them.
 - `qa/knowledge/` (or `docs/qa/`) holds long-lived project knowledge such as historical bug lists. It is not per-issue evidence: never archive it with an issue, never overwrite it during archive.
-- High-risk findings from review or execution must be offered for bug reflux: generate a `.changes/issues/` record with `issue_kind: bug` (loctek-issue bug template) after user confirmation. Record the generated issue id in the QA artifact.
-- Case sets must pass their deterministic validation script before delivery; execution must pass mirror check before running.
+- Findings that fail the current issue stay in that issue and require retest. Offer high-risk independent findings for bug reflux; generate a linked `issue_kind: bug` record after user confirmation and record its ID in the QA artifact.
+- Case sets must pass their deterministic validation script before delivery; scripted execution must pass its step anchor check before running. Interactive execution records what the assistant actually did and observed.
 
 ## Rules
 
@@ -247,7 +261,7 @@ QA-specific rules:
 - Project-level AI instructions should record important user decisions into `.changes/session-notes/` when no work report is being updated. Do not read raw AI tool chat databases, and do not store secrets or full transcripts.
 - Commit skills should read relevant active session notes and include their key decisions in intent. Treat notes as hints to verify against code.
 - Commit skills default to committing safe related changes. They must use explicit `git add -- <files>`, never `git add .`, and must not push. Multiple issues are allowed when the intent explains why they belong together.
-- Merge skills must read relevant issue, intent, work report, PR, and session note records before resolving conflicts.
+- Merge skills must read relevant issue, intent, work report, PR, and session note records before resolving conflicts. If a resolution would discard one side’s changes or cannot establish that both behaviors survive, show a decision table with both changes, original decisions and sources, options and effects, and the recommendation. Wait for the user’s selection before applying the trade-off. Record the selection and verification in the merge report.
 - Test skills should run focused checks. High-risk changes need stronger validation; ordinary changes may record a clear "not run" reason.
 - Active directories are current context. `.changes/archive/` is historical context and should not be read by default.
 - Archive records automatically only when the issue/branch match is high confidence and the work is complete. If uncertain, leave records active and write an explicit manual archive command.

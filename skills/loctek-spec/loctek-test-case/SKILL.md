@@ -91,7 +91,7 @@ frontmatter 必须含 `type: qa-case-set`、`branch`、`issue`（无关联写 nu
 node "<skill-dir>/scripts/validate-cases.mjs" .changes/qa/blackbox/黑盒测试用例_{名称}.md --min 95
 ```
 
-脚本硬校验：概览↔详述双向差集为空、TC 引用的 REQ-ID 都在基线中、REQ 正向覆盖率 ≥ 95%、承诺类型数量达标（--strict 转为硬失败）。未通过必须修复后重跑，禁止带病交付。
+脚本硬校验：概览↔详述双向差集为空、TC 引用的 REQ-ID 都在基线中、REQ 正向覆盖率 ≥ 95%、承诺类型数量达标（--strict 转为硬失败）。未通过必须修复后重跑。这里的覆盖率指已关联用例的 REQ 比例；执行报告另记实际执行和通过结果。
 
 ### Step 8 覆盖度报告（写入文件末尾）
 
@@ -118,4 +118,4 @@ node "<skill-dir>/scripts/validate-cases.mjs" .changes/qa/blackbox/黑盒测试�
 - 用例文件在 `.changes/qa/blackbox/`，frontmatter 完整。
 - `validate-cases.mjs` 通过。
 - 用户可按用例直接执行（前置条件、造数、步骤、预期自包含）。
-- 需要自动化执行时，交接给 `loctek-test-run`。
+- 需要执行用例时，交接给 `loctek-test-run`，沿用任务指定的交互或脚本方式。

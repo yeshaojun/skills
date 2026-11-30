@@ -23,7 +23,7 @@ description: 归档 Loctek .changes 活跃记录的 skill。用于用户要求�
 不适合自动归档：
 
 - 仍有 unresolved conflict。
-- issue 仍是 `draft`、`in_progress` 或验收标准未完成。
+- issue 仍是 `draft`、`in_progress` 或验收标准未完成。采用 `acceptance_mode` 的 issue 还需要有效的通过报告；`qa/knowledge` 继续留在活跃目录。
 - 多个 issue/branch 互相混杂，无法确认哪些记录属于同一工作。
 - `.changes` 或 `tools/loctek` 权限异常。
 - 用户明确要求只生成归档建议。

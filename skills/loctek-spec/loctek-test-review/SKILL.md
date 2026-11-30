@@ -1,6 +1,6 @@
 ---
 name: loctek-test-review
-description: 意图感知的白盒代码走查 skill。用于用户要求代码走查、代码审查、白盒测试、检查增量代码、需求与代码一致性检查、单元测试推导、合并后确认功能没有丢失、上线前代码检查时触发。基于精确增量 diff，做需求一致性、潜在缺陷、动态模式（Job/MQ/延迟消息）、安全合规、性能稳定性、集成质量 6 大类走查，产出量化报告与 Pass/Fail/Block 结论；发现的高风险问题自动回流为 .changes bug issue。与 loctek-test 分工：本 skill 做静态走查分析，loctek-test 负责执行自动化测试命令。
+description: 意图感知的白盒代码走查 skill。用于用户要求代码走查、代码审查、白盒测试、检查增量代码、需求与代码一致性检查、单元测试推导、合并后确认功能没有丢失、上线前代码检查时触发。基于精确增量 diff，做需求一致性、潜在缺陷、动态模式（Job/MQ/延迟消息）、安全合规、性能稳定性、集成质量 6 大类走查，产出量化报告与 Pass/Fail/Block 结论；当前验收缺陷留在原任务；独立高风险缺陷经确认后回流。与 loctek-test 分工：本 skill 做静态走查分析，loctek-test 负责执行自动化测试命令。
 ---
 
 # Loctek Test Review
@@ -11,7 +11,7 @@ description: 意图感知的白盒代码走查 skill。用于用户要求代码�
 
 - `loctek-test`：执行自动化测试命令（unit/lint/build/E2E）。本 skill 不跑测试，只做静态走查分析。
 - `loctek-test-case`：设计黑盒功能用例。本 skill 发现的"需求未实现/偏差"也可以转成它的输入。
-- 发现的问题 → 生成 `.changes/issues/` 的 bug issue（`issue_kind: bug`），进入 loctek-work 修复闭环。
+- 当前验收问题回到原任务；独立缺陷可回流为 Bug issue。
 
 ## 工作流
 
@@ -127,7 +127,7 @@ status: complete
 
 ### 6. 问题回流与归档
 
-- 🔴 高风险问题且用户确认是缺陷 → 按 loctek-issue 的 bug 模板生成 `.changes/issues/ISSUE-xxx`（现象/复现/假设/修复边界/回归测试计划），报告里注明生成的 issue 编号。
+- 当前 issue 的验收缺陷留在原任务，报告标出受影响的 AC/KEEP 编号并要求修复后复验。独立高风险缺陷经用户确认后另建 Bug issue，报告记录关联编号。
 - 用户不确认时，仅在报告中记录，不生成 issue。
 - 报告 frontmatter 带了 `issue` 字段，issue 完成后归档命令可一并归档走查报告：
 
@@ -147,5 +147,5 @@ node tools/loctek/archive.mjs . --issue ISSUE-001 --dry-run
 - 走查范围与 issue/intent/merge report 对应，基线与 HEAD 明确。
 - 六大类按风险等级完成，检查表落到了行号。
 - 报告含量化概览、核心风险、盲区说明、明确结论。
-- 🔴 问题已回流 bug issue 或经用户确认不回流。
+- 当前验收缺陷已留在原任务；独立缺陷按确认结果回流。
 - 报告写入 `.changes/qa/whitebox/` 且 frontmatter 完整。

@@ -74,6 +74,7 @@ CODEOWNERS
 .gitmessage
 tools/loctek/
   validate-intent.mjs
+  validate-acceptance.mjs
   collect-context.mjs
   check-permissions.mjs
   archive.mjs
@@ -90,6 +91,6 @@ tools/loctek/
 - `AGENTS.md`、`CLAUDE.md`、`.cursor/rules/loctek.mdc` 在不存在时被创建，用于让不同 AI 工具沉淀关键决策。
 - 如果项目存在 `openspec/`，报告里要提示其 `specs/` 与活跃 `changes/` 会作为补充上下文读取，但不会被 Loctek 覆盖。
 - PR 模板包含 Why、What Changed、Behavior To Preserve、Validation、Risks。
-- `tools/loctek/validate-intent.mjs` 可以执行。
+- `tools/loctek/validate-intent.mjs` 和 `tools/loctek/validate-acceptance.mjs` 可以执行。
 - `tools/loctek/archive.mjs` 可以 dry-run。
 - 没有覆盖用户已有文件。

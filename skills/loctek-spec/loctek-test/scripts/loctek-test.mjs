@@ -4,6 +4,16 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { relative as pathRelative, resolve, join } from "node:path";
 
 const repo = process.argv[2] || process.cwd();
+const issueFile = process.argv[3];
+const issueText = issueFile ? readFileSync(resolve(repo, issueFile), "utf8") : "";
+const fields = issueText.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)?.[1] || "";
+const issue = fields.match(/^id: (ISSUE-\d+)\s*$/m)?.[1];
+const mode = fields.match(/^acceptance_mode: (code|browser|computer)\s*$/m)?.[1] || "未指定";
+if (issueFile && !issue) {
+  console.error("Expected an issue file with an ISSUE-* id in frontmatter.");
+  process.exit(1);
+}
+const items = [...new Set(Array.from(issueText.matchAll(/^\s*-\s+\[[ xX]\]\s+((?:AC|KEEP)-\d+)(?=[:：\s])/gm), (match) => match[1]))];
 
 function git(args) {
   try {
@@ -19,14 +29,28 @@ const commands = detectCommands(repo);
 const reportDir = join(repo, ".changes", "test-reports");
 mkdirSync(reportDir, { recursive: true });
 
-const path = join(reportDir, `${new Date().toISOString().slice(0, 10)}-${sanitize(branch)}.md`);
+const base = `${new Date().toISOString().slice(0, 10)}-${sanitize(issue || branch)}`;
+let path = join(reportDir, `${base}.md`);
+if (issue) {
+  let run = 1;
+  do path = join(reportDir, `${base}-${run++}.md`);
+  while (existsSync(path));
+}
 const report = `---
 type: test-report
 branch: ${branch}
-status: draft
+${issue ? `issue: ${issue}\n` : ""}status: draft
+verdict: not_run
+tested_version: pending
 ---
 
 # Test Report
+
+## 逐项验收
+
+${issue ? `要求方式：${mode}。记录环境、待测版本和复验前次报告（如有）。\n\n` : ""}| 条目 | 方式 | 结果 | 实际结果与证据 |
+| --- | --- | --- | --- |
+${items.map((id) => `| ${id} | | not_run | |`).join("\n")}
 
 ## 影响分析
 
@@ -67,14 +91,18 @@ TODO
 如果本次测试确认相关 issue 已完成，先 dry-run 归档：
 
 \`\`\`bash
-node tools/loctek/archive.mjs . --branch ${branch} --dry-run
+node tools/loctek/archive.mjs . ${issue ? `--issue ${issue}` : `--branch ${branch}`} --dry-run
 \`\`\`
 
 只有 dry-run 结果全部属于已完成工作时，才去掉 \`--dry-run\`。如果记录混杂或验收标准未完成，请保留活跃记录。
 `;
 
-if (!existsSync(path)) writeFileSync(path, report);
-console.log(`Created ${relative(path, repo)}`);
+if (issue || !existsSync(path)) {
+  writeFileSync(path, report, { flag: "wx" });
+  console.log(`Created ${relative(path, repo)}`);
+} else {
+  console.log(`Using existing ${relative(path, repo)}`);
+}
 if (commands.length) {
   console.log("Suggested commands:");
   for (const command of commands) console.log(`- ${command}`);

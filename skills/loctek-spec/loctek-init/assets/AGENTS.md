@@ -22,6 +22,7 @@
 
 ## 4. 归档规则
 
+- 声明 `acceptance_mode` 的任务必须按指定方式逐项验收。浏览器或桌面工具不可用时记录阻塞；只有通过报告能支持关闭任务。
 - 工作完成后，先 dry-run 归档：`node tools/loctek/archive.mjs . --issue ISSUE-001 --dry-run` 或 `node tools/loctek/archive.mjs . --branch <branch> --dry-run`。
 - 归档安全后再执行实际归档，避免把未完成的工作误归档。
 

@@ -123,17 +123,23 @@ Loctek Spec 是一套中文优先、轻治理的软件工程协作 skills，用 
 | `loctek-issue` | 中文版 issue 生成：功能需求拆垂直切片，bug 报告拆排查闭环 |
 | `loctek-work` | 根据 issue 执行开发、排查 bug、重构或验证，并生成 work report |
 | `loctek-commit` | 默认提交当前安全相关改动，同时生成 `.changes/intents` 和 PR 草稿 |
-| `loctek-merge` | 读取双方 intent 后再合并，生成 merge report |
+| `loctek-merge` | 读取双方意图。需要覆盖一方改动时，先列出双方原决策、取舍影响和 AI 建议，等用户选定后再处理 |
 | `loctek-test` | 根据 issue、intent、merge report 生成测试计划并执行自动化测试命令，写 test report |
 | `loctek-test-req` | 测试视角的需求分析：四趟分层提取，产出带 REQ 编号的测试基线 |
 | `loctek-test-case` | 黑盒用例设计：REQ 双向追溯（覆盖≥95%）、6 类测试类型承诺、原子化用例 + 校验脚本 |
 | `loctek-test-review` | 白盒代码走查：增量 diff 分析 + 6 大类检查，量化 Pass/Fail 结论，问题回流 bug issue |
-| `loctek-test-run` | 用例自动化执行：Playwright + 1:1 镜像校验 + 归因自愈，功能缺陷回流 bug issue |
+| `loctek-test-run` | 交互验收用浏览器或电脑控制直接操作界面；脚本验收用 Playwright；记录实际结果、证据与复验 |
 | `loctek-archive` | 把已完成 issue/branch/merge 的 `.changes` 记录归档到 archive，避免活跃上下文膨胀 |
 
-测试设计子家族与 `loctek-test` 的分工：`loctek-test-req/-case` 解决"测什么、怎么设计用例"，`loctek-test-review` 解决"代码怎么走查"，`loctek-test-run` 解决"用例怎么自动跑"，`loctek-test` 负责执行项目自身的自动化命令并写统一 test report。QA 产物统一落在 `.changes/qa/`（req-analysis / blackbox / whitebox / exec / knowledge），其中 `qa/knowledge/` 是长期项目知识，不随 issue 归档。
+测试设计子家族与 `loctek-test` 的分工：`loctek-test-req/-case` 解决"测什么、怎么设计用例"，`loctek-test-review` 解决"代码怎么走查"，`loctek-test-run` 执行交互或脚本用例，`loctek-test` 按验收项汇总实际证据及结论。QA 产物统一落在 `.changes/qa/`（req-analysis / blackbox / whitebox / exec / knowledge），其中 `qa/knowledge/` 是长期项目知识，不随 issue 归档。
 
 `loctek-init` 会额外生成 `AGENTS.md`、`CLAUDE.md`、`.cursor/rules/loctek.mdc`，让 Codex、Claude Code、Cursor 等工具把关键决策沉淀到 `.changes/session-notes/`。常规 commit/merge/test 只读取活跃记录，不默认读取 `.changes/archive/`。
+
+**指定 AI 实际操作验收。** 创建任务时可说「这个功能用浏览器直接点验，不跑脚本代替」，或「修复后用电脑控制打开桌面应用，按原步骤验收」。也可在 issue 中设 `acceptance_mode: browser`（网页）或 `acceptance_mode: computer`（桌面）；其他任务可用 `code`。在测试计划写明本地或测试入口、测试角色/数据和预期。例如：「打开测试站点，选日期并翻到第二页，确认筛选条件和结果都保留」。当前宿主须能操作该界面；缺少工具、版本或环境时记录阻塞。交互证据写入 `qa/exec/`，测试报告用 `AC-*` 和 `KEEP-*` 逐条引用。
+
+当前任务验收失败时回到原任务修复、重跑原场景和相关回归；必需项全部通过后再关闭。可复用的经验留在 `qa/knowledge/`，下次开发和测试再读取。`node tools/loctek/validate-acceptance.mjs` 检查已完成 issue 的证据记录是否齐全，不判断界面行为本身。
+
+已有 Loctek 项目可运行新版 `loctek-init` 补装验收检查脚本。初始化保留已有文件；若要启用新检查，请把新版 workflow 的验收步骤合入已有 CI，并按需更新已安装的归档脚本。旧 issue 未声明 `acceptance_mode` 时沿用原规则。
 
 参考协议：
 

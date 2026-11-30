@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Mirror check: verify generated Playwright specs faithfully replicate the
-// parsed test cases (1:1, no missing/extra/reordered steps).
+// Check step comments for missing, duplicate, extra or reordered anchors.
+// This does not validate executable actions or assertions.
 //
 // Specs must carry step anchor comments:  // [TC-001_Step2] 描述
 //
@@ -43,45 +43,33 @@ try {
 }
 
 const specFiles = collectFiles(resolve(specPath));
-const anchorsPerFile = specFiles.map((f) => {
-  const text = readFileSync(f, "utf8");
-  const anchors = [...text.matchAll(/\[\s*(TC-[A-Za-z0-9-]+_Step\d+)\s*\]/g)].map((m) => m[1].toUpperCase());
-  return { file: f, anchors };
-});
-const allAnchors = anchorsPerFile.flatMap((f) => f.anchors);
-
-const failures = [];
-const summary = [];
-
-for (const tc of parsed.cases) {
-  const expected = tc.steps.map((_, i) => `${tc.id}_STEP${i + 1}`);
-  const found = expected.filter((id) => allAnchors.includes(id));
-  const missing = expected.filter((id) => !found.includes(id));
-
-  // Anchors for this case that exceed the step count = extra steps.
-  const caseAnchors = allAnchors.filter((a) => a.startsWith(`${tc.id}_STEP`));
-  const extra = caseAnchors.filter((a) => !expected.includes(a));
-
-  // Order check: positions of matched anchors must be ascending.
-  const positions = expected.map((id) => allAnchors.indexOf(id)).filter((p) => p >= 0);
-  const inOrder = positions.every((p, i) => i === 0 || p > positions[i - 1]);
-
-  if (missing.length) failures.push(`${tc.id}: 缺少步骤锚点 ${missing.join(", ")}`);
-  if (extra.length) failures.push(`${tc.id}: 多出未定义步骤 ${extra.join(", ")}`);
-  if (!missing.length && !inOrder) failures.push(`${tc.id}: 步骤顺序与用例不一致`);
-  if (!missing.length && !extra.length && inOrder) {
-    summary.push(`✅ ${tc.id}: ${tc.steps.length}/${tc.steps.length} 步骤镜像一致`);
-  } else {
-    summary.push(`❌ ${tc.id}: 缺 ${missing.length} / 多 ${extra.length} / 顺序${inOrder ? "一致" : "不一致"}`);
+const anchorsByCase = new Map();
+for (const file of specFiles) {
+  const text = readFileSync(file, "utf8");
+  for (const [, rawId, step] of text.matchAll(/^[ \t]*\/\/[ \t]*\[[ \t]*(TC-[A-Za-z0-9-]+)_Step(\d+)[ \t]*\]/gm)) {
+    const id = rawId.toUpperCase();
+    if (!anchorsByCase.has(id)) anchorsByCase.set(id, []);
+    anchorsByCase.get(id).push({ step, file });
   }
 }
 
-// Case IDs that never appear in any spec.
-const caseIds = parsed.cases.map((c) => c.id);
-const covered = caseIds.filter((id) => allAnchors.some((a) => a.startsWith(`${id}_STEP`)));
-caseIds
-  .filter((id) => !covered.includes(id))
-  .forEach((id) => failures.push(`${id}: 未在任何 spec 中出现`));
+const failures = [];
+const summary = [];
+const knownIds = new Set(parsed.cases.map((tc) => tc.id.toUpperCase()));
+for (const id of anchorsByCase.keys()) {
+  if (!knownIds.has(id)) failures.push(`${id}: 用例未定义`);
+}
+
+for (const tc of parsed.cases) {
+  const anchors = anchorsByCase.get(tc.id.toUpperCase()) || [];
+  if (!tc.steps.length || anchors.length !== tc.steps.length || anchors.some(({ step }, i) => step !== String(i + 1))) {
+    failures.push(`${tc.id}: 预期 Step1 至 Step${tc.steps.length} 各一次且顺序一致，实际: ${anchors.map(({ step }) => `Step${step}`).join(", ") || "无"}`);
+  } else if (new Set(anchors.map(({ file }) => file)).size !== 1) {
+    failures.push(`${tc.id}: 同一用例的锚点分散在多个文件`);
+  } else {
+    summary.push(`✅ ${tc.id}: ${anchors.length} 个步骤锚点匹配`);
+  }
+}
 
 console.log(`镜像校验: ${parsed.count} 条用例 vs ${specFiles.length} 个 spec 文件`);
 summary.forEach((s) => console.log("  " + s));
@@ -90,4 +78,4 @@ if (failures.length) {
   failures.forEach((f) => console.log(`  ❌ ${f}`));
   process.exit(1);
 }
-console.log("✅ 镜像校验通过：脚本步骤与用例 1:1 一致");
+console.log("✅ 步骤锚点检查通过；仍须核对实际操作和断言");

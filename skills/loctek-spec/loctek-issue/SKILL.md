@@ -121,7 +121,14 @@ prefactor issue 也必须可验证，不能是“整理代码”这种空泛任�
 
 Bug Mode 下，只有当大文件本身阻碍定位或测试时才生成 prefactor issue，并且标题要写成“为定位/回归某 bug 提取最小测试点”，不要扩散成模块优化。
 
-### 7. 轻量确认
+### 7. 定义验收方式与证据
+
+- 给新增验收项编号 `AC-01`，给必须保留的行为编号 `KEEP-01`。每项使用独立复选框，写明输入或前置条件、用户操作、可观察结果；没有需保护的行为则写“无”。编号在交给开发后保持稳定。调整期望须有需求来源或用户确认，不能为让测试通过而降低标准。
+- 在 frontmatter 记录 `acceptance_mode: code | browser | computer`（填写一个值）。用户指定“直接操作网页”选 `browser`；指定“操作桌面应用/系统窗口”选 `computer`；其他任务默认 `code`。可同时做补充检查，但不能用它们替代必需方式。
+- 界面验收在测试计划中写明本地或测试环境的 URL/应用名、测试角色或数据、从哪个界面入口开始、应看到什么。未提供的凭据不写入 issue。工具或环境不明时，保留用户指定的方式，到验收阶段确认是否可用。
+- Bug 用同一条路径对照修复前后的可观察结果。仅排查的 issue 可把复现或定位证据定为交付物；修复任务不能以定位根因代替验收。
+
+### 8. 轻量确认
 
 默认给出编号列表并继续写入 `.changes/issues`。只有下面情况才停下来问用户：
 
@@ -142,7 +149,7 @@ Bug Mode 下，只有当大文件本身阻碍定位或测试时才生成 prefact
 
 不要发布到外部 issue tracker，除非用户明确要求。
 
-### 8. 写入 `.changes/issues`
+### 9. 写入 `.changes/issues`
 
 为每个 issue 写一个文件：
 
@@ -164,6 +171,8 @@ Bug Mode：
 node "<skill-dir>/scripts/loctek-issue.mjs" . --bug "Issue 标题"
 ```
 
+可在命令中加入 `--acceptance=browser` 或 `--acceptance=computer`，功能和 Bug 均支持。
+
 Feature 模板：
 
 ```markdown
@@ -174,6 +183,7 @@ issue_kind: feature
 slice_type: AFK
 risk: medium
 status: draft
+acceptance_mode: code
 ---
 
 # 标题
@@ -188,7 +198,7 @@ status: draft
 
 ## 验收标准
 
-- [ ] ...
+- [ ] AC-01：...
 
 ## 被阻塞
 
@@ -199,6 +209,8 @@ status: draft
 ## 预计改动区域
 
 ## 必须保留的行为
+
+- [ ] KEEP-01：...
 
 ## 测试计划
 
@@ -215,6 +227,7 @@ issue_kind: bug
 slice_type: AFK
 risk: medium
 status: draft
+acceptance_mode: code
 ---
 
 # 标题
@@ -235,9 +248,11 @@ status: draft
 
 ## 验收标准
 
-- [ ] ...
+- [ ] AC-01：...
 
 ## 必须保留的行为
+
+- [ ] KEEP-01：...
 
 ## 回归测试计划
 

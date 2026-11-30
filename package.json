@@ -6,7 +6,7 @@
   "scripts": {
     "skills:list": "find skills -maxdepth 3 -name SKILL.md -print",
     "skills:check": "node scripts/validate-skills.mjs",
-    "test": "node scripts/validate-skills.mjs"
+    "test": "npm run skills:check && node --test tests/*.test.mjs"
   },
   "keywords": [
     "opencode",
