@@ -16,6 +16,7 @@ Use it to preserve intent:
   - `qa/exec/`: interactive or scripted execution reports and evidence.
   - `qa/knowledge/`: long-lived project QA knowledge (historical bug lists, DB notes). Never archived with issues.
 - `pr/`: PR body drafts.
+- `personal/`: attributed, contextual review sources; see `personal/README.md`. Recorder identity is not decision ownership. Never archived with issues.
 - `session-notes/`: lightweight AI session decisions, implementation reasoning, rejected approaches, and merge-preserve notes.
 - `archive/`: completed Loctek records moved out of active context.
 - `adr/`: architecture decisions.

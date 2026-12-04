@@ -13,6 +13,12 @@ description: 把需求、重构计划或 Bug 报告写成可领取、可验收�
 
 本 skill 改造自 `mattpocock/skills@to-issues` 的 tracer-bullet issue 拆分方法，并增加中文输出和 Loctek `.changes/issues` 协议。
 
+## 需求与方案的个人归属
+
+区分用户提出的目标、AI 拆分建议与用户确认的范围/取舍。每项关键决定标明参与者、提出者、决策人、确认状态和原话来源；Git 作者仅是记录者线索。其他人的需求不自动成为当前用户的个人决策。
+
+有学习价值的需求澄清或方案选择，可按 `.changes/personal/README.md` 写关联记录（`node tools/loctek/record-personal.mjs . --input <临时输入文件>`），在 issue 引用输出路径；最终运行该工具的 `. --check`。工具缺失则将这些字段直接写在 issue，不阻塞创建。身份未知或尚无确认就如实标记；不重复摘录整篇需求，不保存秘密或读取私有聊天库。
+
 ## 工作流
 
 ### 1. 先判定模式

@@ -141,6 +141,10 @@ Loctek Spec 把一项工作需要交付的行为、必须保留的旧行为和�
 
 已有 Loctek 项目可运行新版 `loctek-init` 补装验收检查脚本。初始化保留已有文件；若要启用新检查，请把新版 workflow 的验收步骤合入已有 CI，并按需更新已安装的归档脚本。旧 issue 未声明 `acceptance_mode` 时沿用原规则。
 
+**个人复盘来源。** 新版 Loctek 在团队记录之外保存 `.changes/personal/<记录者线索>/<记录日期>/<唯一编号>.md`，逐条区分参与者、方案提出者、决策人和确认依据。Git 作者只能帮助追溯记录，不能证明决定是谁做的；历史文档不会自动归到你名下。提示词保留原话与必要上下文，AI 改写另列适用条件，并关联排查原因和真实验收结果。没有证据就标待确认或待验证。格式见 [个人记录说明](./skills/loctek-spec/loctek-init/assets/personal-readme.md)。
+
+已有项目先更新已安装的 Loctek skills，再运行新版 `loctek-init`。初始化补装写入/校验工具并追加一次个人归属规则，保留已有配置、脚本、workflow 和模板；若 workflow 被跳过，把 `node tools/loctek/record-personal.mjs . --check` 合入原 CI。没有工具时 skills 先在现有报告保留归属与来源。这些是个人复盘的输入；工作台的身份认领、自动收集和按项目每日整理需要另行接入。
+
 参考协议：
 
 - [Loctek Protocol](./skills/loctek-spec/shared/protocol.md)

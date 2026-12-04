@@ -40,6 +40,7 @@ If the project also uses OpenSpec, treat it as a parallel source of truth rather
     knowledge/          # long-lived project QA knowledge; never archived with issues
   pr/
   session-notes/
+  personal/  # 逐条归属的个人复盘来源，长期保留
   archive/
   adr/
   releases/
@@ -267,3 +268,13 @@ QA-specific rules:
 - Archive records automatically only when the issue/branch match is high confidence and the work is complete. If uncertain, leave records active and write an explicit manual archive command.
 - Archive failures must not block a successful merge or test pass; record the reason and the command to retry.
 - When OpenSpec is present, its active change folders and main specs should be read alongside active Loctek records. Keep the two systems separate: OpenSpec for spec evolution, Loctek for execution intent and merge safety.
+
+## 个人复盘来源 v1
+
+团队文档继续记录实施与验收事实；个人记录关联具体条目，不以整份文档的作者推断所有决定的归属。格式和示例以初始化资产 [personal-readme.md](../loctek-init/assets/personal-readme.md) 为准，安装后位于 `.changes/personal/README.md`。独立安装的 skill 无需依赖本文件，项目没有新工具时可先在当前报告写归属字段。
+
+- 每条区分记录者、参与者、提出者和决策人。Git 配置/历史只提供记录者线索；不能据此自动重建旧文档的个人决策。多人记录拆成条目，未知保留未知。
+- 保留原话、确认状态、来源/修订、任务上下文和实际结果。用户确认需要具体原话及来源，AI 建议单列。助手报告、待验证、实测通过和失败分别保存；未知发生时间不补造。
+- 原提示词与 AI 改写分开。改写结合当时目标、前后文、排查原因与验证证据，说明适用条件；短指令不自动视为差提示词，缺证据不归责于个人。
+- `record-personal.mjs` 写入不可覆盖的新 Markdown 文件并检查引用与归属字段的一致性；更正以 supersedes 关联旧记录。校验不能核实原话真实性或代替实际验收。
+- `.changes/personal/` 长期保留；常规上下文仅按关联读取。不要收集密钥、整段聊天或读取私有会话数据库。自动采集/每日复盘须由消费端实现，不能宣称仅靠此目录就已完成。

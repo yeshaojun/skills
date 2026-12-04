@@ -11,6 +11,12 @@ description: 为新项目初始化 Loctek，或为已有项目补装新版的 .c
 
 重新初始化时，根据本次输出识别仍使用旧版的文件，再决定如何把新版检查接入项目已有流程。初始化提供 hook 模板和安装脚本，实际安装是独立步骤。首次运行写入 `.changes/init-report.md`。已有报告时，以本次命令输出为准。
 
+## 个人复盘支持
+
+补装 `.changes/personal/README.md` 和 `tools/loctek/record-personal.mjs`，并以独立标记 `Loctek Personal Records v1` 追加规则到 AGENTS、CLAUDE、Cursor 及 `.changes/README.md`。记录按项目、记录者线索和日期存放；角色归属与确认依据必须逐条保留，Git 身份不证明谁做了决定。
+
+重新初始化会补新文件、追加缺失标记；已有脚本、workflow 和 session 模板仍保留。跳过旧 workflow 时说明需合入 `node tools/loctek/record-personal.mjs . --check`；现有报告模板遵循追加的归属规则即可，不自动覆盖。此功能提供个人复盘来源，不安装采集 hook、不读取聊天库，也不生成每日汇总。
+
 ## 工作流
 
 1. 确认当前目录是目标项目根目录。
@@ -45,7 +51,7 @@ node tools/loctek/install-git-hooks.mjs
 ## 写入原则
 
 - 对已有配置、模板和脚本按原文件保留，并在报告中标为跳过。
-- `AGENTS.md` 和 `CLAUDE.md` 是追加规则的特例。存在且尚无 `Loctek Spec` 标记时，脚本会追加规则。运行前检查项目规则与符号链接。
+- 项目说明中的 `Loctek Personal Records v1` 规则按独立标记追加一次；不改变既有规则。`AGENTS.md` 和 `CLAUDE.md` 也会追加基础规则。存在且尚无 `Loctek Spec` 标记时，脚本会追加规则。运行前检查项目规则与符号链接。
 - 不要用 `sudo` 初始化普通用户开发的项目；否则 `.changes` 可能变成 root-owned，后续 commit 无法写 intent/PR 记录。
 - 如果已有 GitHub workflow、PR 模板、CODEOWNERS 或 hook，生成报告并说明如何合并。
 - 初始化后提醒配置分支保护：PR 必须通过 CI，不能直接 push 到主干。
@@ -64,6 +70,7 @@ node tools/loctek/install-git-hooks.mjs
   test-reports/
   pr/
   session-notes/
+  personal/README.md
   archive/
   adr/
   releases/
@@ -85,6 +92,7 @@ CODEOWNERS
 tools/loctek/
   validate-intent.mjs
   validate-acceptance.mjs
+  record-personal.mjs
   collect-context.mjs
   check-permissions.mjs
   archive.mjs
@@ -103,4 +111,5 @@ tools/loctek/
 - 新生成的 PR 模板包含 Why、What Changed、Behavior To Preserve、Validation、Risks。已有模板时，报告说明如何接入相应校验。
 - `tools/loctek/validate-intent.mjs` 和 `tools/loctek/validate-acceptance.mjs` 可以执行。
 - `tools/loctek/archive.mjs` 可以 dry-run。
+- `node tools/loctek/record-personal.mjs . --check` 通过；升级报告说明旧流程需合入的检查。
 - 没有覆盖用户已有文件。

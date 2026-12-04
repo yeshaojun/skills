@@ -93,6 +93,7 @@ for (const dir of [
   "test-reports",
   "pr",
   "session-notes",
+  "personal",
   "archive",
   "adr",
   "releases",
@@ -106,6 +107,9 @@ for (const dir of [
   writeNew(join(".changes", dir, ".gitkeep"), "");
 }
 
+writeNew(".changes/personal/README.md", template("personal-readme.md"));
+writeNew("tools/loctek/record-personal.mjs", template("record-personal.mjs"));
+
 writeNew(".changes/config.yml", template("changes-config.yml"));
 writeNew(".changes/README.md", template("changes-readme.md"));
 writeNew(".changes/session-notes/_template.md", template("session-note-template.md"));
@@ -115,6 +119,9 @@ writeNew(".github/workflows/loctek-intent-check.yml", template("loctek-intent-ch
 writeNewOrAppend("AGENTS.md", template("AGENTS.md"), "Loctek Spec");
 writeNewOrAppend("CLAUDE.md", template("CLAUDE.md"), "Loctek Spec");
 writeNew(".cursor/rules/loctek.mdc", template("cursor-loctek.mdc"));
+for (const file of ["AGENTS.md", "CLAUDE.md", ".cursor/rules/loctek.mdc", ".changes/README.md"]) {
+  writeNewOrAppend(file, template("personal-rules.md"), "Loctek Personal Records v1");
+}
 writeNew("CODEOWNERS", template("CODEOWNERS"));
 writeNew("tools/loctek/validate-intent.mjs", template("validate-intent.mjs"));
 writeNew("tools/loctek/validate-acceptance.mjs", template("validate-acceptance.mjs"));
@@ -152,6 +159,12 @@ ${created.length ? created.map((item) => `- ${item}`).join("\n") : "- None"}
 ## Skipped Existing Files
 
 ${skipped.length ? skipped.map((item) => `- ${item}`).join("\n") : "- None"}
+
+## Personal Review Upgrade
+
+Personal records: .changes/personal/README.md
+Check: node tools/loctek/record-personal.mjs . --check
+Existing templates and workflows are preserved. If the existing workflow was skipped, add the check above to the project CI. Existing session/work templates follow the appended personal attribution rules. This supplies review sources, not automatic daily summaries.
 
 ## Permission Check
 
