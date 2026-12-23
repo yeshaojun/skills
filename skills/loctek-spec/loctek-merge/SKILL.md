@@ -193,6 +193,13 @@ status: complete
 ## 归档建议
 ```
 
+### 8.5 沉淀冲突取舍决策与刷新进度
+
+合并冲突中用户拍板的取舍往往代表长期有效的业务或架构口径。若本次合并产生了**长期适用**的取舍决策或跨分支共性陷阱：
+
+- 按 `.changes/config.yml` 的 `knowledge.promotion_mode`（默认 `hybrid`）决定：用户已在本次冲突决策表明确拍板的长期口径，可直接运行 `node tools/loctek/record-knowledge.mjs . --kind decision ... --promoted-by user_confirmed` 写入 `.changes/adr/` 并同步更新 `docs/project/DECISIONS.md`，随后明确告知用户；边界拿不准时给推荐询问。
+- 合并完成后如未自动归档，也可运行 `node tools/loctek/sync-docs.mjs .` 刷新 `docs/project/PROGRESS.md`。
+
 ### 9. 归档已完成记录
 
 合并成功并完成验证后，默认自动尝试归档：先 dry-run，再判断结果是否只包含本次已完成工作的记录。

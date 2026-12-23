@@ -12,6 +12,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -121,6 +122,7 @@ writeNewOrAppend("CLAUDE.md", template("CLAUDE.md"), "Loctek Spec");
 writeNew(".cursor/rules/loctek.mdc", template("cursor-loctek.mdc"));
 for (const file of ["AGENTS.md", "CLAUDE.md", ".cursor/rules/loctek.mdc", ".changes/README.md"]) {
   writeNewOrAppend(file, template("personal-rules.md"), "Loctek Personal Records v1");
+  writeNewOrAppend(file, template("knowledge-progress-rules.md"), "Loctek Knowledge & Progress v1");
 }
 writeNew("CODEOWNERS", template("CODEOWNERS"));
 writeNew("tools/loctek/validate-intent.mjs", template("validate-intent.mjs"));
@@ -128,8 +130,28 @@ writeNew("tools/loctek/validate-acceptance.mjs", template("validate-acceptance.m
 writeNew("tools/loctek/collect-context.mjs", template("collect-context.mjs"));
 writeNew("tools/loctek/check-permissions.mjs", template("check-permissions.mjs"));
 writeNew("tools/loctek/archive.mjs", template("archive.mjs"));
+writeNew("tools/loctek/record-knowledge.mjs", template("record-knowledge.mjs"));
+writeNew("tools/loctek/match-checks.mjs", template("match-checks.mjs"));
+writeNew("tools/loctek/sync-docs.mjs", template("sync-docs.mjs"));
 writeNew("tools/loctek/install-git-hooks.mjs", template("install-git-hooks.mjs"));
 writeNew("tools/loctek/hooks/commit-msg", template("commit-msg-hook"));
+
+const humanDocsDir = readHumanDocsDir(repo);
+writeNew(join(humanDocsDir, "GOALS.md"), template("goals-template.md"));
+const humanDocOutputs = ["PROGRESS.md", "DECISIONS.md", "PITFALLS.md"].map((name) => join(humanDocsDir, name));
+const missingHumanDocs = humanDocOutputs.filter((rel) => !existsSync(join(repo, rel)));
+if (missingHumanDocs.length && existsSync(join(repo, "tools/loctek/sync-docs.mjs"))) {
+  try {
+    execFileSync(process.execPath, [join(repo, "tools/loctek/sync-docs.mjs"), repo], { stdio: "pipe" });
+    for (const rel of missingHumanDocs) {
+      if (existsSync(join(repo, rel))) created.push(rel);
+    }
+  } catch (error) {
+    permissionNotes.push(`sync-docs initialization skipped: ${error.message}`);
+  }
+} else {
+  for (const rel of humanDocOutputs) skipped.push(rel);
+}
 
 if (fixPermissions) {
   fixOwnership([".changes", "tools/loctek"]);
@@ -159,6 +181,13 @@ ${created.length ? created.map((item) => `- ${item}`).join("\n") : "- None"}
 ## Skipped Existing Files
 
 ${skipped.length ? skipped.map((item) => `- ${item}`).join("\n") : "- None"}
+
+## Knowledge & Human Docs Upgrade
+
+Human-readable docs directory: ${humanDocsDir}/ (GOALS.md, PROGRESS.md, DECISIONS.md, PITFALLS.md)
+Knowledge check: node tools/loctek/record-knowledge.mjs . --check
+Preflight matcher: node tools/loctek/match-checks.mjs . --staged
+Docs sync: node tools/loctek/sync-docs.mjs .
 
 ## Personal Review Upgrade
 
@@ -279,4 +308,22 @@ function openSpecReport() {
   if (existsSync(join(root, "changes"))) notes.push("Loctek will read active openspec/changes/ as supplemental proposal/design/tasks context.");
   notes.push("Loctek will not overwrite or archive OpenSpec artifacts.");
   return notes;
+}
+
+function readHumanDocsDir(base) {
+  const cfgPath = join(base, ".changes", "config.yml");
+  if (!existsSync(cfgPath)) return "docs/project";
+  const text = readFileSync(cfgPath, "utf8");
+  const out = [];
+  let active = false;
+  for (const line of text.split(/\r?\n/)) {
+    if (!active) {
+      if (line.trimEnd() === "human_docs:") active = true;
+      continue;
+    }
+    if (/^\S/.test(line)) break;
+    out.push(line);
+  }
+  const match = out.join("\n").match(/^\s*directory:\s*(.+)$/m);
+  return match ? match[1].trim().replace(/^["']|["']$/g, "") : "docs/project";
 }

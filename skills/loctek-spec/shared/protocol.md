@@ -44,6 +44,11 @@ If the project also uses OpenSpec, treat it as a parallel source of truth rather
   archive/
   adr/
   releases/
+docs/project/          # 给人看的独立文档目录（可在 .changes/config.yml 的 human_docs.directory 修改）
+  GOALS.md             # 项目目标真源（人/AI 维护）
+  PROGRESS.md          # 项目进度视图（由 sync-docs.mjs 自动汇总，兼容有/无 issue 提交）
+  DECISIONS.md         # 项目决策录（从 .changes/adr/ 自动汇总，仅问题+决策方案）
+  PITFALLS.md          # 共性问题与方案手册（从 .changes/qa/knowledge/ 自动汇总，仅问题+解决方案）
 ```
 
 ## Required Fields
@@ -278,3 +283,31 @@ QA-specific rules:
 - 原提示词与 AI 改写分开。改写结合当时目标、前后文、排查原因与验证证据，说明适用条件；短指令不自动视为差提示词，缺证据不归责于个人。
 - `record-personal.mjs` 写入不可覆盖的新 Markdown 文件并检查引用与归属字段的一致性；更正以 supersedes 关联旧记录。校验不能核实原话真实性或代替实际验收。
 - `.changes/personal/` 长期保留；常规上下文仅按关联读取。不要收集密钥、整段聊天或读取私有会话数据库。自动采集/每日复盘须由消费端实现，不能宣称仅靠此目录就已完成。
+
+## 目标、进度、共性沉淀与轻量提交前检查 v1
+
+为贴合“日常修 Bug / 性能优化直接与 AI 对话并高频使用 `loctek-commit` / `loctek-merge`，较少走 `loctek-issue`”的真实研发习惯，Loctek 提供**不依赖 issue** 的进度与知识沉淀闭环：
+
+### 1. 人类可读文档（默认 `docs/project/`）
+
+- `GOALS.md`：项目阶段目标的单一真源（使用 `### [G-01] 标题`），支持功能交付、性能优化、Bug 治理等目标。
+- `PROGRESS.md`：由 `node tools/loctek/sync-docs.mjs .` 自动汇总，按 `GOALS.md` 聚合两类来源——结构化 Issue（`.changes/issues/` 与 `.changes/archive/`）以及**无 Issue 的直提 Intent**（`.changes/intents/` 中带 `goals` / `progress_note` 的 commit）。人工备注区 `<!-- loctek:manual:start --> ... <!-- loctek:manual:end -->` 同步时保留。
+- `DECISIONS.md`：从 `.changes/adr/` 自动提取，只呈现标题、**问题**、**决策方案**与来源链接，不包含排查步骤或实现细节。
+- `PITFALLS.md`：从 `.changes/qa/knowledge/` 自动提取，只呈现标题、**问题**、**解决方案**与来源链接，不包含排查日志和 AI 检查细则。
+
+### 2. 一源两用与双模式沉淀
+
+- 源数据仍采用单条独立文件存放在 `.changes/adr/`（`DEC-*`）和 `.changes/qa/knowledge/`（`PIT-*`），永不随 issue 归档，避免多人协作单文件冲突。
+- 每条记录通过 `node tools/loctek/record-knowledge.mjs` 创建与校验，frontmatter 携带 `paths`、`tags`、`check_level: work | commit | review | none` 与可选 `auto_rule` 供 AI 精准召回；正文包含 `## 问题`、`## 解决方案`（给人类文档提取）和 `## AI 检查点`（仅给 AI 检查用）。
+- 沉淀不依赖 issue，可发生在四个节点：直接对话解决问题后（由项目级 AI 规则触发）、`loctek-commit`（高频兜底）、`loctek-merge`（冲突取舍拍板后）、`loctek-work` / `loctek-test-review` / `loctek-archive`。
+- 交互策略由 `.changes/config.yml` 的 `knowledge.promotion_mode` 控制：
+  - `hybrid`（默认）：用户已明确确认的决策、已验证的典型共性坑，由 AI 直接沉淀并同步人类文档，然后清晰告知用户；涉及全局强约束（如 `check_level: commit` / `auto_rule`）或边界模糊项，先给推荐草稿由用户确认后再写入。
+  - `ask`：每次均先给推荐，用户确认后再写。
+  - `auto`：达到准入门槛均由 AI 直接沉淀并告知。
+- 一次性笔误或已完全由单测兜底的单点 Bug 不沉淀，避免文档稀释。
+
+### 3. 提交前分层检查（L0 / L1 / L2）
+
+- **L0 确定性脚本（每次 commit 必跑）**：危险文件拦截、`git diff --cached --check`，以及 `node tools/loctek/match-checks.mjs` 按 staged 文件路径匹配知识项并执行带 `auto_rule` 的快速正则检查。
+- **L1 轻量增量快检（commit 默认，`--fast` 可跳过）**：仅看 `git diff --cached`、L0 命中的 `check_level: commit` 检查项和关联 issue 的 `KEEP-*`，不读全文件、不生成白盒报告。命中高风险文件或大 diff 时只提示收尾补跑 L2，不阻塞提交。
+- **L2 完整白盒走查（按里程碑）**：在功能完成、提 PR 或合并后运行 `loctek-test-review`（含 `check_level: review` 知识项并落盘 `.changes/qa/whitebox/` 报告）。

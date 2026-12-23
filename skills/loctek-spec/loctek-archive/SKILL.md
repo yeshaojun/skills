@@ -9,7 +9,7 @@ description: 整理已经完成的 issue 或已合并分支的 Loctek 记录。�
 
 根据 issue 编号、分支或合并报告匹配相关记录。先用 dry-run 列出拟移动的文件，检查工作状态和归档条件。声明 `acceptance_mode` 的已完成 issue 还要有通过的验收报告。
 
-归属明确且检查通过时，将相关文件移入 `.changes/archive/` 并建立索引。归属不明或验收未完成时，记录原因并保留在活跃目录。`qa/knowledge/` 继续作为后续任务可读取的长期知识。
+归属明确且检查通过时，将相关文件移入 `.changes/archive/` 并建立索引，同时自动调用 `tools/loctek/sync-docs.mjs` 刷新 `docs/project/PROGRESS.md`。归属不明或验收未完成时，记录原因并保留在活跃目录。`qa/knowledge/`、`adr/`、`personal/` 与 `docs/project/` 均作为长期知识保留，永不随 issue 归档。
 
 ## 保留个人复盘来源
 

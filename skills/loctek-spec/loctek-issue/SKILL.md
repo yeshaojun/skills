@@ -9,6 +9,8 @@ description: 把需求、重构计划或 Bug 报告写成可领取、可验收�
 
 把一项工作写成 `.changes/issues/` 下的 issue，让执行者清楚要实现什么、要保留什么，以及怎样判断完成。功能需求按可独立验证的用户行为拆分。Bug 先界定症状、复现条件和影响范围，再保留待验证的原因假设与回归场景。
 
+> **轻量原则**：明确的小 Bug、小范围性能优化无需强行拆 issue，可以直接在对话中解决并通过 `loctek-commit --goal G-xx` 同步到进度文档和知识手册；跨多天/多人需求、根因不明的复杂线上 Bug 或需要严格界面验收的任务再使用 `loctek-issue`。
+
 用 `AC-*` 编号记录要交付或修复的行为，用 `KEEP-*` 编号记录必须保留的旧行为。按所需证据选择 `acceptance_mode`，并写清前置条件和预期结果。后续的 `loctek-work` 和 `loctek-test` 用同一组编号推进工作和验收。
 
 本 skill 改造自 `mattpocock/skills@to-issues` 的 tracer-bullet issue 拆分方法，并增加中文输出和 Loctek `.changes/issues` 协议。
@@ -40,6 +42,7 @@ description: 把需求、重构计划或 Bug 报告写成可领取、可验收�
 .changes/config.yml
 .changes/issues/
 .changes/adr/
+docs/project/GOALS.md      # 若存在，可关联项目目标编号（如 G-01）
 ```
 
 如果项目同时使用 OpenSpec，还要读取：
@@ -181,7 +184,7 @@ Bug Mode：
 node "<skill-dir>/scripts/loctek-issue.mjs" . --bug "Issue 标题"
 ```
 
-可在命令中加入 `--acceptance=browser` 或 `--acceptance=computer`，功能和 Bug 均支持。
+可在命令中加入 `--acceptance=browser` 或 `--acceptance=computer`，功能和 Bug 均支持；若属于 `docs/project/GOALS.md` 中某个目标，可附加 `--goal G-01`（自动写入 frontmatter 并同步刷新 `PROGRESS.md`）。
 
 Feature 模板：
 

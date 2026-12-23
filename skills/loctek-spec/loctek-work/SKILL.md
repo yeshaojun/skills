@@ -59,7 +59,13 @@ openspec/specs/
 openspec/changes/<active-change>/
 ```
 
-只读取与当前 issue 相关的上下文。按模块或症状检索 `.changes/qa/knowledge/`（若无则查 `docs/qa/`），把相关历史问题落实到本次实现和回归检查；无需遍历归档。
+只读取与当前 issue 相关的上下文。按模块或症状检索 `.changes/qa/knowledge/`（若无则查 `docs/qa/`）和 `.changes/adr/`；工具可用时直接运行：
+
+```bash
+node tools/loctek/match-checks.mjs . --files <预计改动路径> --level work
+```
+
+把命中的历史共性坑与决策约束落实到本次实现和回归检查；无需遍历归档。
 
 ### 3. 建立工作记录
 
@@ -150,7 +156,7 @@ bug 还要写：
 1. 用 `loctek-test` 对照每个编号验证；若指定 `browser` 或 `computer`，按 `loctek-test-run` 的交互方式实际操作并记录结果。Work report 链接验收报告即可，不复制证据表。
 2. 当前验收项失败：保留失败证据，继续修复并在新版本重跑原失败条目和受影响的回归检查。独立缺陷才按问题回流规则另建 Bug issue；修复后用原报告的用例或步骤复验并回填新报告链接。
 3. 只有必需条目全部通过才勾选验收和保留行为、标记 issue 完成，并在 issue frontmatter 写入 `acceptance_report` 指向通过的测试报告。有 `fail`、`blocked` 或 `not_run` 时，保留 issue 活跃并写明剩余工作。
-4. 归档前判断是否需沉淀：单例优先留回归测试；重复出现或可跨任务复用的验证经验，更新或新增 `.changes/qa/knowledge/` 条目（适用范围、触发情形、检查方式、证据链接）；架构决定留在 ADR。已有规则或无新增经验时不建记录。
+4. 归档前判断是否需沉淀：单例优先留回归测试；重复出现或可跨任务复用的共性问题与关键决策，按 `.changes/config.yml` 的 `knowledge.promotion_mode`（默认 `hybrid`）处理——已确认决策或已验证共性坑可直接调用 `node tools/loctek/record-knowledge.mjs . --kind decision|pitfall ...` 写入 `.changes/adr/` 或 `.changes/qa/knowledge/`（自动刷新 `docs/project/DECISIONS.md` / `PITFALLS.md`）并告知用户；涉及全局强检查规则或边界模糊项先给推荐请用户确认。已有规则或无新增经验时不建记录。
 5. 已获授权提交时，用 `loctek-commit` 生成 intent 和 PR 草稿，引用验证结论。
 
 如果用户没有显式使用 `loctek-work`，项目级 AI 规则仍应把关键决策写进 `.changes/session-notes/`。当你正在维护 work report 时，优先写 work report，避免重复写两处。

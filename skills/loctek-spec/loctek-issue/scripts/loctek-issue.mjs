@@ -1,17 +1,22 @@
 #!/usr/bin/env node
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { relative as pathRelative, resolve, join } from "node:path";
 
 const repo = process.argv[2] || process.cwd();
 const args = process.argv.slice(3);
 const isBug = args.includes("--bug") || args.includes("--kind=bug");
+const noSync = args.includes("--no-sync");
 const modeArgs = args.filter((arg) => arg === "--acceptance" || arg.startsWith("--acceptance="));
 const mode = modeArgs.length ? modeArgs[0].slice("--acceptance=".length) : "code";
 if (modeArgs.length > 1 || !["code", "browser", "computer"].includes(mode)) {
   console.error("Use --acceptance=code|browser|computer once.");
   process.exit(1);
 }
-const title = args.filter((arg) => arg !== "--bug" && !arg.startsWith("--kind=") && !modeArgs.includes(arg)).join(" ") || (isBug ? "待排查问题" : "待拆分需求");
+const { goals, remainingArgs } = extractGoalsAndRemaining(args, modeArgs);
+const title =
+  remainingArgs.filter((arg) => arg !== "--bug" && arg !== "--no-sync" && !arg.startsWith("--kind=")).join(" ") ||
+  (isBug ? "待排查问题" : "待拆分需求");
 const issuesDir = join(repo, ".changes", "issues");
 mkdirSync(issuesDir, { recursive: true });
 
@@ -19,7 +24,7 @@ const id = nextIssueId(issuesDir, join(repo, ".changes", "archive"));
 const slug = sanitize(title).slice(0, 60) || "issue";
 const path = join(issuesDir, `${id.toLowerCase()}-${slug}.md`);
 
-const body = isBug ? bugTemplate({ id, title }) : featureTemplate({ id, title });
+const body = isBug ? bugTemplate({ id, title, goals }) : featureTemplate({ id, title, goals });
 
 if (existsSync(path)) {
   console.error(`Issue file already exists: ${path}`);
@@ -29,7 +34,17 @@ if (existsSync(path)) {
 writeFileSync(path, body);
 console.log(`Created ${relative(path, repo)}`);
 
-function featureTemplate({ id, title }) {
+if (!noSync) {
+  const syncScript = join(repo, "tools", "loctek", "sync-docs.mjs");
+  if (existsSync(syncScript)) {
+    try {
+      execFileSync(process.execPath, [syncScript, repo], { stdio: "pipe" });
+    } catch {}
+  }
+}
+
+function featureTemplate({ id, title, goals }) {
+  const goalBlock = formatGoalFrontmatter(goals);
   return `---
 type: issue
 id: ${id}
@@ -37,7 +52,7 @@ issue_kind: feature
 slice_type: AFK
 risk: medium
 status: draft
-acceptance_mode: ${mode}
+acceptance_mode: ${mode}${goalBlock}
 ---
 
 # ${title}
@@ -88,7 +103,8 @@ TODO
 `;
 }
 
-function bugTemplate({ id, title }) {
+function bugTemplate({ id, title, goals }) {
+  const goalBlock = formatGoalFrontmatter(goals);
   return `---
 type: issue
 id: ${id}
@@ -96,7 +112,7 @@ issue_kind: bug
 slice_type: AFK
 risk: medium
 status: draft
-acceptance_mode: ${mode}
+acceptance_mode: ${mode}${goalBlock}
 ---
 
 # ${title}
@@ -188,4 +204,28 @@ function sanitize(value) {
 
 function relative(path, base) {
   return pathRelative(resolve(base), resolve(path)) || ".";
+}
+
+function extractGoalsAndRemaining(rawArgs, modeArgs) {
+  const goals = [];
+  const remainingArgs = [];
+  for (let i = 0; i < rawArgs.length; i += 1) {
+    const arg = rawArgs[i];
+    if (modeArgs.includes(arg)) continue;
+    if (arg === "--goal") {
+      if (rawArgs[i + 1]) goals.push(rawArgs[++i].trim().toUpperCase());
+    } else if (arg.startsWith("--goal=")) {
+      const val = arg.slice("--goal=".length).trim().toUpperCase();
+      if (val) goals.push(val);
+    } else {
+      remainingArgs.push(arg);
+    }
+  }
+  return { goals: [...new Set(goals)], remainingArgs };
+}
+
+function formatGoalFrontmatter(goals) {
+  if (!goals || !goals.length) return "";
+  if (goals.length === 1) return `\ngoal: ${goals[0]}`;
+  return `\ngoals:\n${goals.map((g) => `  - ${g}`).join("\n")}`;
 }

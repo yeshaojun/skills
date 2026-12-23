@@ -16,6 +16,8 @@ jobs:
         run: node tools/loctek/validate-acceptance.mjs
       - name: Validate personal record attribution fields
         run: node tools/loctek/record-personal.mjs . --check
+      - name: Validate knowledge and decision records
+        run: node tools/loctek/record-knowledge.mjs . --check
       - name: Validate PR intent fields
         run: node tools/loctek/validate-intent.mjs --pr-body "$PR_BODY"
         env:

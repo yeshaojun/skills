@@ -73,6 +73,10 @@ commit:
   require_multi_issue_reason: false
   never_push: true
   use_explicit_git_add: true
+  preflight:
+    enabled: true
+    allow_fast_skip: true
+    large_diff_lines: 300
   blocked_patterns:
     - .env
     - .env.*
@@ -137,3 +141,10 @@ risk_files:
   - src/auth/**
   - src/payment/**
 max_pr_changed_lines: 500
+human_docs:
+  directory: docs/project
+  sync_on_commit: true
+knowledge:
+  promotion_mode: hybrid
+  adr_dir: .changes/adr
+  pitfall_dir: .changes/qa/knowledge

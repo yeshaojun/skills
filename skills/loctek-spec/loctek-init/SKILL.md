@@ -17,6 +17,16 @@ description: 为新项目初始化 Loctek，或为已有项目补装新版的 .c
 
 重新初始化会补新文件、追加缺失标记；已有脚本、workflow 和 session 模板仍保留。跳过旧 workflow 时说明需合入 `node tools/loctek/record-personal.mjs . --check`；现有报告模板遵循追加的归属规则即可，不自动覆盖。此功能提供个人复盘来源，不安装采集 hook、不读取聊天库，也不生成每日汇总。
 
+## 人类可读文档、知识沉淀与轻量提交前检查
+
+初始化同时补齐独立的人类可读文档目录（默认 `docs/project/`，可在 `.changes/config.yml` 的 `human_docs.directory` 修改）和三件配套工具，并以独立标记 `Loctek Knowledge & Progress v1` 追加规则到 AGENTS、CLAUDE、Cursor 及 `.changes/README.md`：
+
+- `docs/project/GOALS.md`（目标真源，不覆盖已有文件）
+- `docs/project/PROGRESS.md`、`DECISIONS.md`、`PITFALLS.md`（由 `tools/loctek/sync-docs.mjs` 自动汇总）
+- `tools/loctek/record-knowledge.mjs`（写入与校验 `.changes/adr/` 和 `.changes/qa/knowledge/`）
+- `tools/loctek/match-checks.mjs`（提交前 L0 路径匹配与正则告警）
+- `tools/loctek/sync-docs.mjs`（同步进度与两份人类知识手册）
+
 ## 工作流
 
 1. 确认当前目录是目标项目根目录。
@@ -93,11 +103,19 @@ tools/loctek/
   validate-intent.mjs
   validate-acceptance.mjs
   record-personal.mjs
+  record-knowledge.mjs
+  match-checks.mjs
+  sync-docs.mjs
   collect-context.mjs
   check-permissions.mjs
   archive.mjs
   install-git-hooks.mjs
   hooks/commit-msg
+docs/project/
+  GOALS.md
+  PROGRESS.md
+  DECISIONS.md
+  PITFALLS.md
 ```
 
 ## 完成标准

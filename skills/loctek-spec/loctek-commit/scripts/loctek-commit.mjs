@@ -53,24 +53,26 @@ const workDiff = git(["diff", "--cached", "--", "."]);
 if (!workNameStatus) fail("No staged diff found after selecting files.");
 const sessionNotes = collectSessionNotes({ branch, issues: options.issues, selected });
 const openSpecContext = collectOpenSpecContext({ branch, issues: options.issues, selected });
+const preflightResult = runL0Preflight();
 
 const intentRel = relative(intentPath, repo);
 const prRel = relative(prPath, repo);
 const highRisk = selected.filter(isHighRiskFile);
-
-writeFileSync(
-  intentPath,
-  buildIntent({ branch, workNameStatus, workStat, workDiff, highRisk, blocked, sessionNotes, openSpecContext }),
-);
-writeFileSync(prPath, buildPr({ workNameStatus, highRisk, intentRel }));
-
-git(["add", "--", intentRel, prRel]);
-
-const finalNameStatus = git(["diff", "--cached", "--name-status"]);
-const finalStat = git(["diff", "--cached", "--stat"]);
 const type = options.type || inferType(selected, branch);
 const scope = options.scope || inferScope(selected);
 const summary = options.summary || inferSummary(selected, branch);
+
+writeFileSync(
+  intentPath,
+  buildIntent({ branch, summary, workNameStatus, workStat, workDiff, highRisk, blocked, sessionNotes, openSpecContext, preflightResult }),
+);
+writeFileSync(prPath, buildPr({ workNameStatus, highRisk, intentRel }));
+
+const syncedDocRels = syncHumanDocsIfEnabled();
+git(["add", "--", intentRel, prRel, ...syncedDocRels]);
+
+const finalNameStatus = git(["diff", "--cached", "--name-status"]);
+const finalStat = git(["diff", "--cached", "--stat"]);
 const message = buildCommitMessage({ type, scope, summary, intentRel, prRel, finalNameStatus, finalStat, highRisk });
 const messagePath = writeCommitMessage(timestamp, message);
 
@@ -83,8 +85,10 @@ if (options.prepare) {
   console.log(`Prepared commit without creating it:`);
   console.log(`- Intent: ${intentRel}`);
   console.log(`- PR draft: ${prRel}`);
+  if (syncedDocRels.length) console.log(`- Synced docs: ${syncedDocRels.join(", ")}`);
   console.log(`- Commit message: ${messagePath}`);
   console.log(`Run: git commit -F "${messagePath}"`);
+  printPreflightSummary(preflightResult);
   printBlocked(blocked);
   process.exit(0);
 }
@@ -94,6 +98,8 @@ const commitHash = git(["rev-parse", "--short", "HEAD"]);
 console.log(`Committed ${commitHash}`);
 console.log(`Intent: ${intentRel}`);
 console.log(`PR draft: ${prRel}`);
+if (syncedDocRels.length) console.log(`Synced docs: ${syncedDocRels.join(", ")}`);
+printPreflightSummary(preflightResult);
 printBlocked(blocked);
 
 function parseArgs(args) {
@@ -109,12 +115,19 @@ function parseArgs(args) {
     type: "",
     scope: "",
     issues: [],
+    goals: [],
+    progressNote: "",
+    fast: false,
+    syncDocs: null,
     multiIssueReason: "",
   };
 
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
     if (arg === "--prepare" || arg === "--no-commit") out.prepare = true;
+    else if (arg === "--fast") out.fast = true;
+    else if (arg === "--no-sync-docs") out.syncDocs = false;
+    else if (arg === "--sync-docs") out.syncDocs = true;
     else if (arg === "--exclude") i = collectValues(args, i + 1, out.exclude);
     else if (arg === "--only") i = collectValues(args, i + 1, out.only);
     else if (arg === "--summary") out.summary = args[++i] || "";
@@ -125,6 +138,8 @@ function parseArgs(args) {
     else if (arg === "--type") out.type = args[++i] || "";
     else if (arg === "--scope") out.scope = args[++i] || "";
     else if (arg === "--issue") out.issues.push(args[++i] || "");
+    else if (arg === "--goal") out.goals.push(args[++i] || "");
+    else if (arg === "--progress-note") out.progressNote = args[++i] || "";
     else if (arg === "--multi-issue-reason") out.multiIssueReason = args[++i] || "";
     else if (arg.startsWith("--exclude=")) out.exclude.push(arg.slice("--exclude=".length));
     else if (arg.startsWith("--only=")) out.only.push(arg.slice("--only=".length));
@@ -136,11 +151,14 @@ function parseArgs(args) {
     else if (arg.startsWith("--type=")) out.type = arg.slice("--type=".length);
     else if (arg.startsWith("--scope=")) out.scope = arg.slice("--scope=".length);
     else if (arg.startsWith("--issue=")) out.issues.push(arg.slice("--issue=".length));
+    else if (arg.startsWith("--goal=")) out.goals.push(arg.slice("--goal=".length));
+    else if (arg.startsWith("--progress-note=")) out.progressNote = arg.slice("--progress-note=".length);
     else if (arg.startsWith("--multi-issue-reason=")) out.multiIssueReason = arg.slice("--multi-issue-reason=".length);
     else fail(`Unknown option: ${arg}`);
   }
 
   out.issues = unique(out.issues.filter(Boolean));
+  out.goals = unique(out.goals.map((g) => g.trim().toUpperCase()).filter(Boolean));
   return out;
 }
 
@@ -175,8 +193,15 @@ function selectFiles(files, opts) {
   });
 }
 
-function buildIntent({ branch, workNameStatus, workStat, workDiff, highRisk, blocked, sessionNotes, openSpecContext }) {
-  return `${intentFrontmatter(branch)}
+function buildIntent({ branch, summary, workNameStatus, workStat, workDiff, highRisk, blocked, sessionNotes, openSpecContext, preflightResult }) {
+  const preflightValidation = formatPreflightValidation(preflightResult);
+  const validationText = options.validation
+    ? preflightValidation
+      ? `${options.validation}\n${preflightValidation}`
+      : options.validation
+    : preflightValidation || "已运行 git diff --cached --check。其他测试请在 loctek-test 中补充。";
+
+  return `${intentFrontmatter(branch, summary)}
 
 # Change Intent
 
@@ -200,15 +225,19 @@ ${workNameStatus}
 
 ## 验证方式
 
-${options.validation || "已运行 git diff --cached --check。其他测试请在 loctek-test 中补充。"}
+${validationText}
 
 ## 风险点
 
-${options.risks || formatRiskText(highRisk, blocked)}
+${options.risks || formatRiskText(highRisk, blocked, preflightResult)}
+
+## 关联目标
+
+${options.goals.length ? options.goals.map((goal) => `- ${goal}`).join("\n") : "无（归入计划外修复与优化）"}
 
 ## 关联 Issue
 
-${options.issues.length ? options.issues.map((issue) => `- ${issue}`).join("\n") : "TODO: 填写 .changes/issues、work report 或 tracker 链接。"}
+${options.issues.length ? options.issues.map((issue) => `- ${issue}`).join("\n") : "无（直提 Commit）"}
 
 ## 多 Issue 说明
 
@@ -233,12 +262,12 @@ ${workStat}
 以下 diff 供 AI 总结，不要在 PR 正文里原样粘贴大段 diff：
 
 \`\`\`diff
-${truncate(workDiff, 30000)}
+${stripTrailingWhitespace(truncate(workDiff, 30000))}
 \`\`\`
 `;
 }
 
-function intentFrontmatter(branch) {
+function intentFrontmatter(branch, summary) {
   const out = [
     "---",
     "type: intent",
@@ -246,6 +275,12 @@ function intentFrontmatter(branch) {
     `created_at: ${new Date().toISOString()}`,
     "status: draft",
   ];
+  if (summary) out.push(`summary: ${yamlScalar(summary)}`);
+  if (options.progressNote) out.push(`progress_note: ${yamlScalar(options.progressNote)}`);
+  if (options.goals.length) {
+    out.push("goals:");
+    for (const goal of options.goals) out.push(`  - ${goal}`);
+  }
   if (options.issues.length) {
     out.push("issues:");
     for (const issue of options.issues) out.push(`  - ${issue}`);
@@ -463,11 +498,110 @@ function inferSummary(files, currentBranch) {
   return truncateLine(`update ${basename(first)}`, 60);
 }
 
-function formatRiskText(highRisk, blocked) {
+function formatRiskText(highRisk, blocked, preflightResult = null) {
   const parts = [];
   if (highRisk.length) parts.push(`高风险文件：${highRisk.join(", ")}`);
   if (blocked.length) parts.push(`已排除危险文件：${blocked.map((item) => `${item.file} (${item.reason})`).join(", ")}`);
+  if (preflightResult?.auto_rule_hits?.length) {
+    parts.push(
+      `L0 自动规则告警：${preflightResult.auto_rule_hits.map((hit) => `[${hit.id}] ${hit.file}`).join(", ")}`,
+    );
+  }
   return parts.length ? parts.join("\n") : "未检测到高风险文件。";
+}
+
+function runL0Preflight() {
+  const matcher = join(repo, "tools", "loctek", "match-checks.mjs");
+  if (!existsSync(matcher)) return null;
+  try {
+    const out = execFileSync(process.execPath, [matcher, repo, "--staged", "--level", "commit", "--json"], {
+      cwd: repo,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    return JSON.parse(out);
+  } catch {
+    return null;
+  }
+}
+
+function formatPreflightValidation(preflightResult) {
+  if (options.fast) return "已使用 --fast 跳过 L1 提交前增量快检。";
+  if (!preflightResult) return "";
+  const matchedCount = preflightResult.matched?.length || 0;
+  const hitCount = preflightResult.auto_rule_hits?.length || 0;
+  return `L0 知识检查点匹配：命中 ${matchedCount} 条检查项，自动规则告警 ${hitCount} 条。`;
+}
+
+function printPreflightSummary(preflightResult) {
+  if (!preflightResult) return;
+  if (preflightResult.matched?.length) {
+    console.log(`L0 matched knowledge checks (${preflightResult.matched.length}):`);
+    for (const item of preflightResult.matched) {
+      console.log(`- [${item.id}] ${item.title} (${item.file})`);
+    }
+  }
+  if (preflightResult.auto_rule_hits?.length) {
+    console.log(`L0 auto-rule alerts (${preflightResult.auto_rule_hits.length}):`);
+    for (const hit of preflightResult.auto_rule_hits) {
+      console.log(`- [${hit.id}] ${hit.file}: ${hit.line}`);
+    }
+  }
+}
+
+function syncHumanDocsIfEnabled() {
+  if (options.syncDocs === false) return [];
+  const syncScript = join(repo, "tools", "loctek", "sync-docs.mjs");
+  if (!existsSync(syncScript)) return [];
+  const cfg = readHumanDocsConfig();
+  if (options.syncDocs === null && !cfg.syncOnCommit) return [];
+  if (!existsSync(join(repo, cfg.directory))) return [];
+
+  try {
+    execFileSync(process.execPath, [syncScript, repo], { cwd: repo, stdio: "pipe" });
+  } catch {
+    return [];
+  }
+
+  const candidates = ["PROGRESS.md", "DECISIONS.md", "PITFALLS.md"]
+    .map((name) => `${cfg.directory.replace(/\/+$/, "")}/${name}`)
+    .filter((rel) => existsSync(join(repo, rel)));
+
+  const changed = [];
+  for (const rel of candidates) {
+    const status = gitResult(["status", "--porcelain", "--", rel]);
+    if (status.ok && status.stdout.trim()) changed.push(rel);
+  }
+  return changed;
+}
+
+function readHumanDocsConfig() {
+  const defaults = { directory: "docs/project", syncOnCommit: true };
+  const cfgPath = join(repo, ".changes", "config.yml");
+  if (!existsSync(cfgPath)) return defaults;
+  const text = safeRead(cfgPath);
+  const block = readYamlSection(text, "human_docs");
+  if (!block) return defaults;
+  const dirMatch = block.match(/^\s*directory:\s*(.+)$/m);
+  const syncMatch = block.match(/^\s*sync_on_commit:\s*(.+)$/m);
+  return {
+    directory: dirMatch ? dirMatch[1].trim().replace(/^["']|["']$/g, "") : defaults.directory,
+    syncOnCommit: syncMatch ? syncMatch[1].trim().toLowerCase() !== "false" : defaults.syncOnCommit,
+  };
+}
+
+function readYamlSection(text, sectionName) {
+  const out = [];
+  let active = false;
+  for (const line of text.split(/\r?\n/)) {
+    if (!active) {
+      if (line.trimEnd() === `${sectionName}:`) active = true;
+      continue;
+    }
+    if (/^\S/.test(line)) break;
+    out.push(line);
+  }
+  return out.join("\n");
 }
 
 function collectSessionNotes({ branch, issues, selected }) {
@@ -646,6 +780,10 @@ function yamlScalar(value) {
 function truncate(value, max) {
   if (value.length <= max) return value;
   return `${value.slice(0, max)}\n\n[Diff truncated at ${max} chars. Run git diff --cached for full context.]`;
+}
+
+function stripTrailingWhitespace(value) {
+  return String(value || "").replace(/[ \t]+$/gm, "");
 }
 
 function truncateLine(value, max) {

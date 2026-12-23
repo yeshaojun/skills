@@ -145,6 +145,8 @@ Loctek Spec 把一项工作需要交付的行为、必须保留的旧行为和�
 
 已有项目先更新已安装的 Loctek skills，再运行新版 `loctek-init`。初始化补装写入/校验工具并追加一次个人归属规则，保留已有配置、脚本、workflow 和模板；若 workflow 被跳过，把 `node tools/loctek/record-personal.mjs . --check` 合入原 CI。没有工具时 skills 先在现有报告保留归属与来源。这些是个人复盘的输入；工作台的身份认领、自动收集和按项目每日整理需要另行接入。
 
+**人类可读文档、共性知识沉淀与轻量提交前检查。** 新版 `loctek-init` 同时提供独立的人类可读文档目录（默认 `docs/project/`，可在 `.changes/config.yml` 配置），包含四份文档：`GOALS.md`（目标真源）、`PROGRESS.md`（项目进度，兼容有 Issue 与无 Issue 直提 Commit）、`DECISIONS.md`（项目决策录，仅问题与决策方案）与 `PITFALLS.md`（共性问题手册，仅问题与解决方案）。日常直接与 AI 对话修 Bug / 做性能优化时，无需强迫先建 Issue，在对话解决后、`loctek-commit` 或 `loctek-merge` 时均可按 `hybrid` 策略（高置信度直接沉淀并告知，高影响或边界项给推荐询问）通过 `tools/loctek/record-knowledge.mjs` 沉淀并通过 `tools/loctek/sync-docs.mjs` 自动刷新手册。提交前采用 L0（`tools/loctek/match-checks.mjs` 路径匹配与正则检查）+ L1（仅看 diff 与命中检查项，支持 `--fast`）轻量检查，把完整白盒走查（L2，`loctek-test-review`）留在功能完成/PR/合并节点。
+
 参考协议：
 
 - [Loctek Protocol](./skills/loctek-spec/shared/protocol.md)

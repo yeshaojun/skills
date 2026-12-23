@@ -42,6 +42,7 @@ git diff --cached --name-status
 .changes/test-reports/
 .changes/session-notes/
 .changes/adr/
+docs/project/GOALS.md      # 若存在，用于为本次提交关联项目目标
 ```
 
 再看当前分支名：
@@ -52,7 +53,23 @@ git branch --show-current
 
 如果分支名、work report 或用户上下文能推断 issue，就自动关联。多个 issue 可以一起提交，但 intent 要简单说明为什么属于同一次提交。
 
+**无 Issue 直提（性能优化、零散 Bug 修复等）同样受支持**：不要因为没有 issue 就要求用户先去拆单。直接对照 `docs/project/GOALS.md` 匹配最贴合的目标（通过 `--goal G-xx` 传入），并用 `--progress-note` 写一句人话进展（如“消除订单查询 N+1，P99 1.2s → 260ms”）；无匹配目标时留空，自动归入 `PROGRESS.md` 的「计划外修复与优化」。
+
 只读取活跃目录，不默认读取 `.changes/archive/`。如果需要追溯历史，必须说明原因后再读取 archive。
+
+### 2.5 提交前轻量检查（L0 + L1，快而不重）
+
+日常提交不跑完整的 `loctek-test-review`（留到功能完成 / PR / Merge 阶段），改为快速两步：
+
+1. **L0 确定性匹配（1~3 秒）**：当 `tools/loctek/match-checks.mjs` 存在时，先运行：
+   ```bash
+   node tools/loctek/match-checks.mjs . --staged --level commit
+   ```
+   （若尚未暂存，可传 `--files <拟提交文件>`）。脚本仅召回本次改动路径命中的 `.changes/qa/knowledge/` 和 `.changes/adr/` 检查项，并扫描带 `auto_rule` 的新增行。
+2. **L1 轻量增量快检（5~15 秒，可用 `--fast` 跳过）**：
+   - **只看本次改动 diff** + 上一步命中的检查项（通常 0~5 条）+ 关联 issue 的 `KEEP-*`，不读全文件、不生成白盒报告。
+   - 若发现明显踩中历史坑、违背决策或误伤 `KEEP-*`，先修复再提交；若改动命中高风险文件或 diff 超过 300 行，正常提交但在总结中提示收尾时补跑 `loctek-test-review`。
+   - 用户明确做临时进度提交时，传入 `--fast` 跳过 L1，intent 的验证字段会如实标注跳过。
 
 ### 3. 选择提交范围
 
@@ -78,6 +95,8 @@ git branch --show-current
 ```bash
 node "<skill-dir>/scripts/loctek-commit.mjs" . \
   --summary "修复订单筛选为空" \
+  --goal G-02 \
+  --progress-note "修复订单筛选参数映射为空，翻页保留筛选条件" \
   --why "订单筛选后列表为空，影响用户查看筛选结果。" \
   --what "修正筛选参数映射，并提交对应 Loctek 记录。" \
   --validation "git diff --cached --check"
@@ -90,7 +109,18 @@ node "<skill-dir>/scripts/loctek-commit.mjs" . \
 .changes/pr/<branch>.md
 ```
 
+如果项目已初始化 `docs/project/` 且 `human_docs.sync_on_commit` 为 `true`（默认），脚本会自动运行 `tools/loctek/sync-docs.mjs` 刷新 `PROGRESS.md`（以及刚沉淀的 `DECISIONS.md` / `PITFALLS.md`），并与本次改动一起提交。多人并行特性分支如需避免进度文件冲突，可加 `--no-sync-docs` 或在 `.changes/config.yml` 将 `sync_on_commit` 设为 `false`。
+
 然后把业务改动和 Loctek 记录一起 commit。
+
+### 4.5 兜底沉淀共性问题与关键决策（不依赖 Issue）
+
+很多 Bug 修复和优化是直接和 AI 对话完成的，不会先经过 `loctek-issue` / `loctek-work`。因此提交前顺手做一次快速判断：本次修复或改动里，是否有**尚未沉淀**且值得复用的共性坑（`PIT-*`）或关键决策（`DEC-*`）？
+
+- 一次性笔误或已完全由单测兜底的单点 Bug：跳过，不沉淀。
+- 值得沉淀时，按 `.changes/config.yml` 的 `knowledge.promotion_mode`（默认 `hybrid`）处理：
+  - **直接沉淀并告知**：用户已拍板的决策或已验证的典型共性坑 → 运行 `node tools/loctek/record-knowledge.mjs . --kind decision|pitfall ...`，自动同步 `DECISIONS.md` / `PITFALLS.md` 并纳入本次提交，在最终回复明确告知用户沉淀了什么、路径在哪。
+  - **给推荐并询问**：需设为 `check_level: commit` / `auto_rule` 的强检查项，或拿不准是否算共性问题 → 先在回复里给出“问题 + 方案 + 触发路径”推荐草稿，等用户确认后再写。
 
 只准备不提交：
 

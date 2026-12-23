@@ -7,7 +7,9 @@ description: 对增量代码做白盒走查，核对需求实现和必须保留�
 
 ## 作用与机制
 
-用增量 diff 明确走查范围，再将代码路径与需求、验收项和必须保留的行为对照。按风险检查实现偏差、缺陷、异步任务、安全、稳定性与集成问题。
+本 skill 对应 **L2 里程碑级完整白盒走查**（适合在功能完成验收前、提 PR 前或合并后运行；日常 `commit` 的秒级快检由 `loctek-commit` 的 L0/L1 负责）。
+
+用增量 diff 明确走查范围，再将代码路径与需求、验收项、必须保留的行为及命中的项目知识检查项对照。按风险检查实现偏差、缺陷、异步任务、安全、稳定性与集成问题。
 
 在 `.changes/qa/whitebox/` 记录文件位置、影响、证据和走查结论。当前任务的缺陷回原 issue 修复，独立高风险缺陷经用户确认后另建 Bug issue。运行时验证交给 `loctek-test`。
 
@@ -32,6 +34,8 @@ description: 对增量代码做白盒走查，核对需求实现和必须保留�
 .changes/intents/           # 必须保留的行为 = 回归检查点
 .changes/merge-reports/     # 合并后验证清单
 .changes/qa/req-analysis/   # 需求测试分析（若有）
+.changes/qa/knowledge/      # 共性问题知识项（可用 match-checks.mjs --level review 精准召回）
+.changes/adr/               # 项目架构决策约束
 .changes/config.yml
 ```
 
@@ -136,6 +140,7 @@ status: complete
 ### 6. 问题回流与归档
 
 - 当前 issue 的验收缺陷留在原任务，报告标出受影响的 AC/KEEP 编号并要求修复后复验。独立高风险缺陷经用户确认后另建 Bug issue，报告记录关联编号。
+- 若走查中发现跨模块共性缺陷模式，按 `.changes/config.yml` 的 `knowledge.promotion_mode`（默认 `hybrid`）调用 `node tools/loctek/record-knowledge.mjs` 沉淀到 `.changes/qa/knowledge/` 并同步 `docs/project/PITFALLS.md`（或给推荐由用户确认）。
 - 用户不确认时，仅在报告中记录，不生成 issue。
 - 报告 frontmatter 带了 `issue` 字段，issue 完成后归档命令可一并归档走查报告：
 
