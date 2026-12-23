@@ -27,6 +27,10 @@ description: 为新项目初始化 Loctek，或为已有项目补装新版的 .c
 - `tools/loctek/match-checks.mjs`（提交前 L0 路径匹配与正则告警）
 - `tools/loctek/sync-docs.mjs`（同步进度与两份人类知识手册）
 
+**仓库文档门禁适配**：
+- 若目标仓库对 `docs/` 有严格门禁（如双语配对校验、文档站构建），初始化时可传 `--human-docs-dir project-docs`（或 `.changes/docs`）直接把人类文档放到避开 `docs/` 的目录。
+- 若目标仓库对根目录 `AGENTS.md` / `CLAUDE.md` 有词数/行数预算限制，且已存在 `.changes/collaboration.md`（或显式传入 `--rules-file .changes/collaboration.md`），脚本会自动将详细规则写入该外置协作文件（及 `.changes/README.md`、`.cursor/rules/loctek.mdc`），保持已有 `AGENTS.md`/`CLAUDE.md` 不膨胀。
+
 ## 工作流
 
 1. 确认当前目录是目标项目根目录。

@@ -8,7 +8,7 @@ const target = process.argv[3] || "main";
 
 function git(args) {
   try {
-    return execFileSync("git", args, { cwd: repo, encoding: "utf8" }).trim();
+    return execFileSync("git", ["-c", "core.quotepath=false", ...args], { cwd: repo, encoding: "utf8" }).trim();
   } catch {
     return "";
   }

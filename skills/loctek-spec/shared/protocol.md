@@ -309,5 +309,5 @@ QA-specific rules:
 ### 3. 提交前分层检查（L0 / L1 / L2）
 
 - **L0 确定性脚本（每次 commit 必跑）**：危险文件拦截、`git diff --cached --check`，以及 `node tools/loctek/match-checks.mjs` 按 staged 文件路径匹配知识项并执行带 `auto_rule` 的快速正则检查。
-- **L1 轻量增量快检（commit 默认，`--fast` 可跳过）**：仅看 `git diff --cached`、L0 命中的 `check_level: commit` 检查项和关联 issue 的 `KEEP-*`，不读全文件、不生成白盒报告。命中高风险文件或大 diff 时只提示收尾补跑 L2，不阻塞提交。
+- **L1 轻量白盒走查（commit 默认，`--fast` 可跳过）**：仅看 `git diff --cached`，按固定 5 项（空值与边界、逻辑与回归/`KEEP-*`、安全红线、明显性能/资源坑、L0 命中知识项）快速走查，并通过 `--review-note` 留痕；不读全文件、不生成白盒报告。命中高风险文件或大 diff（默认 >300 行）时自动提示收尾补跑 L2，不阻塞提交。可通过 `commit.preflight.require_review_note: true` 开启强留痕门控。
 - **L2 完整白盒走查（按里程碑）**：在功能完成、提 PR 或合并后运行 `loctek-test-review`（含 `check_level: review` 知识项并落盘 `.changes/qa/whitebox/` 报告）。

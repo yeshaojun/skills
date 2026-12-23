@@ -355,3 +355,130 @@ test("custom human_docs directory and sync_on_commit=false config are respected"
   succeed(run(join(repo, "tools/loctek/sync-docs.mjs")));
   assert.match(readFileSync(join(repo, "project-docs/PROGRESS.md"), "utf8"), /小改动不自动刷新进度/);
 });
+
+test("non-ASCII Chinese file paths work under default core.quotepath=true in match-checks and loctek-commit", (t) => {
+  const { repo, git, run } = setupGitRepo(t);
+  git("config", "--local", "core.quotepath", "true");
+  succeed(run(script("loctek-init"), "--allow-root"));
+  git("add", ".");
+  git("commit", "-m", "chore: init with quotepath true");
+
+  const recordTool = join(repo, "tools/loctek/record-knowledge.mjs");
+  succeed(
+    run(
+      recordTool,
+      "--kind",
+      "pitfall",
+      "--title",
+      "中文目录金额计算规范",
+      "--problem",
+      "浮点误差。",
+      "--solution",
+      "改用整数分。",
+      "--path",
+      "src/订单/**",
+      "--check-level",
+      "commit",
+      "--auto-rule",
+      "parseFloat\\(",
+    ),
+  );
+  git("add", ".");
+  git("commit", "-m", "docs: add pitfall for chinese path");
+
+  mkdirSync(join(repo, "src/订单"), { recursive: true });
+  writeFileSync(join(repo, "src/订单/计算.js"), "export const v = parseFloat('1.2');\n");
+
+  const commitOut = succeed(
+    run(
+      script("loctek-commit"),
+      "--summary",
+      "新增中文路径订单计算",
+      "--goal",
+      "G-01",
+      "--why",
+      "验证默认 core.quotepath=true 下中文路径可正常 add 与匹配",
+      "--what",
+      "新增 src/订单/计算.js",
+    ),
+  );
+  assert.match(commitOut, /Committed /);
+  assert.match(commitOut, /L0 matched knowledge checks \(1\)/);
+  assert.match(commitOut, /L0 auto-rule alerts \(1\)/);
+  assert.equal(spawnSync("git", ["-c", "core.quotepath=false", "status", "--short"], { cwd: repo, encoding: "utf8" }).stdout.trim(), "");
+});
+
+test("loctek-init supports --human-docs-dir and preserves AGENTS.md budget when .changes/collaboration.md exists", (t) => {
+  const { repo, run } = setupGitRepo(t);
+  const compactAgents = "# Compact AGENTS\n\nSee .changes/collaboration.md for Loctek rules.\n";
+  writeFileSync(join(repo, "AGENTS.md"), compactAgents);
+  mkdirSync(join(repo, ".changes"), { recursive: true });
+  writeFileSync(join(repo, ".changes/collaboration.md"), "# Team Collaboration Rules\n");
+
+  succeed(run(script("loctek-init"), "--allow-root", "--human-docs-dir", "project-docs"));
+
+  assert.equal(existsSync(join(repo, "docs/project")), false);
+  assert.ok(existsSync(join(repo, "project-docs/GOALS.md")));
+  assert.ok(existsSync(join(repo, "project-docs/PROGRESS.md")));
+  assert.match(readFileSync(join(repo, ".changes/config.yml"), "utf8"), /directory:\s*project-docs/);
+
+  // Existing AGENTS.md must stay untouched to respect strict doc word budgets
+  assert.equal(readFileSync(join(repo, "AGENTS.md"), "utf8"), compactAgents);
+  const collab = readFileSync(join(repo, ".changes/collaboration.md"), "utf8");
+  assert.match(collab, /Loctek Personal Records v1/);
+  assert.match(collab, /Loctek Knowledge & Progress v1/);
+});
+
+test("loctek-commit enforces optional require_review_note, records L1 review-note, and warns on large diffs for L2 review", (t) => {
+  const { repo, git, run } = setupGitRepo(t);
+  succeed(run(script("loctek-init"), "--allow-root"));
+
+  const cfgPath = join(repo, ".changes/config.yml");
+  writeFileSync(
+    cfgPath,
+    readFileSync(cfgPath, "utf8")
+      .replace("require_review_note: false", "require_review_note: true")
+      .replace("large_diff_lines: 300", "large_diff_lines: 5"),
+  );
+  git("add", ".");
+  git("commit", "-m", "chore: enable require_review_note and low large_diff_lines threshold");
+
+  mkdirSync(join(repo, "src"), { recursive: true });
+  writeFileSync(
+    join(repo, "src/service.js"),
+    Array.from({ length: 10 }, (_, idx) => `export const line${idx} = ${idx};`).join("\n") + "\n",
+  );
+
+  // Blocked before staging when require_review_note is true and neither --review-note nor --fast is provided
+  reject(
+    run(script("loctek-commit"), "--summary", "缺少走查结论", "--why", "测试拦截", "--what", "新增多行"),
+    /L1 mini white-box review note is required/,
+  );
+  assert.equal(git("diff", "--cached", "--name-only"), "");
+
+  const commitOut = succeed(
+    run(
+      script("loctek-commit"),
+      "--summary",
+      "完成核心服务并附 L1 白盒走查",
+      "--review-note",
+      "pass: 5项速查通过（空值/回归/安全/性能/L0均无问题）",
+      "--why",
+      "验证 L1 留痕和大 diff 提示",
+      "--what",
+      "新增 src/service.js",
+    ),
+  );
+  assert.match(commitOut, /L1 mini white-box review: pass: 5项速查通过/);
+  assert.match(commitOut, /L2 review reminder: staged diff has 10 changed line\(s\) \(threshold 5\)/);
+
+  const commitMsg = git("log", "-n", "1", "--format=%B");
+  assert.match(commitMsg, /L1 轻量白盒走查：pass: 5项速查通过/);
+
+  // --fast bypasses require_review_note for WIP commits
+  writeFileSync(join(repo, "src/wip.js"), "export const wip = true;\n");
+  const fastOut = succeed(
+    run(script("loctek-commit"), "--summary", "WIP 进度提交", "--fast", "--why", "暂存进度", "--what", "wip"),
+  );
+  assert.match(fastOut, /L1 mini white-box review: skipped \(--fast\)/);
+});

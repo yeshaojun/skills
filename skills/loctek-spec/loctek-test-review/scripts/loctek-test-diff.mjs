@@ -27,7 +27,7 @@ function parseArgs(argv) {
 }
 
 function git(repo, ...args) {
-  return execFileSync("git", ["-C", repo, ...args], {
+  return execFileSync("git", ["-C", repo, "-c", "core.quotepath=false", ...args], {
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
   }).trim();

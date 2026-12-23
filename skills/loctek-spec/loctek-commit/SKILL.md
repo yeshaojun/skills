@@ -59,19 +59,27 @@ git branch --show-current
 
 只读取活跃目录，不默认读取 `.changes/archive/`。如果需要追溯历史，必须说明原因后再读取 archive。
 
-### 2.5 提交前轻量检查（L0 + L1，快而不重）
+### 2.5 提交前轻量白盒走查（L0 + L1，5~15 秒，快而不重）
 
-日常提交不跑完整的 `loctek-test-review`（留到功能完成 / PR / Merge 阶段），改为快速两步：
+日常提交不跑完整的 `loctek-test-review`（留到功能完成 / PR / Merge 阶段），但**每次提交默认必须执行一次快速的 L0 + L1 轻量白盒走查**，只看本次 `git diff`，不读全文件、不写白盒报告：
 
 1. **L0 确定性匹配（1~3 秒）**：当 `tools/loctek/match-checks.mjs` 存在时，先运行：
    ```bash
    node tools/loctek/match-checks.mjs . --staged --level commit
    ```
    （若尚未暂存，可传 `--files <拟提交文件>`）。脚本仅召回本次改动路径命中的 `.changes/qa/knowledge/` 和 `.changes/adr/` 检查项，并扫描带 `auto_rule` 的新增行。
-2. **L1 轻量增量快检（5~15 秒，可用 `--fast` 跳过）**：
-   - **只看本次改动 diff** + 上一步命中的检查项（通常 0~5 条）+ 关联 issue 的 `KEEP-*`，不读全文件、不生成白盒报告。
-   - 若发现明显踩中历史坑、违背决策或误伤 `KEEP-*`，先修复再提交；若改动命中高风险文件或 diff 超过 300 行，正常提交但在总结中提示收尾时补跑 `loctek-test-review`。
-   - 用户明确做临时进度提交时，传入 `--fast` 跳过 L1，intent 的验证字段会如实标注跳过。
+2. **L1 轻量白盒速查（5~15 秒，知识库为空也必查，可用 `--fast` 跳过）**：
+   AI 快速扫描本次改动 `git diff`，逐项核对以下 **5 个固定维度**：
+   - **① 空值与边界**：新增分支/`catch`/入参是否有空值、默认值遗漏、非法值未拦截或静默吞异常？
+   - **② 逻辑与回归**：实现是否偏离本轮意图，有没有顺手改坏相邻逻辑或违背 `KEEP-*`？
+   - **③ 安全红线**：有无硬编码密钥/Token、漏鉴权/越权、注入/XSS 或敏感信息打日志？
+   - **④ 明显性能/资源坑**：有无循环内查库/发请求（N+1）、无上限全量拉取、未释放资源？
+   - **⑤ 历史知识命中项**：逐条核对 L0 召回的知识检查项（未命中则跳过）。
+3. **结论留痕与 L2 提醒**：
+   - 发现明显问题或违背历史坑时，**先修复再提交**；
+   - 走查通过后，将一句话走查结论通过 `--review-note "..."` 传给 `loctek-commit.mjs`（记录进 intent 与 commit 的 `Validation` 字段）；
+   - 当改动超过 `commit.preflight.large_diff_lines`（默认 300 行）或命中 `risk_files` 时，脚本会自动提示“合入/发版前建议补跑 `/loctek-test-review`（L2）”；
+   - 若项目在 `.changes/config.yml` 开启 `commit.preflight.require_review_note: true`，未传 `--review-note` 且未传 `--fast` 时脚本会阻止提交；临时 WIP 进度提交可传 `--fast` 跳过 L1。
 
 ### 3. 选择提交范围
 
@@ -99,6 +107,7 @@ node "<skill-dir>/scripts/loctek-commit.mjs" . \
   --summary "修复订单筛选为空" \
   --goal G-02 \
   --progress-note "修复订单筛选参数映射为空，翻页保留筛选条件" \
+  --review-note "pass: 已扫描 diff（空值边界/逻辑回归/安全/N+1/L0 命中项），无阻断问题" \
   --why "订单筛选后列表为空，影响用户查看筛选结果。" \
   --what "修正筛选参数映射，并提交对应 Loctek 记录。" \
   --validation "git diff --cached --check"

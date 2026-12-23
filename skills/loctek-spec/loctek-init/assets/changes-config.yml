@@ -76,6 +76,7 @@ commit:
   preflight:
     enabled: true
     allow_fast_skip: true
+    require_review_note: false
     large_diff_lines: 300
   blocked_patterns:
     - .env

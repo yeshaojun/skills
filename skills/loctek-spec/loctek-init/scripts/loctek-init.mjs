@@ -21,6 +21,8 @@ const repo = process.argv[2] || process.cwd();
 const args = process.argv.slice(3);
 const fixPermissions = args.includes("--fix-permissions");
 const allowRoot = args.includes("--allow-root");
+const cliHumanDocsDir = readOptionValue(args, "--human-docs-dir");
+const cliRulesFile = readOptionValue(args, "--rules-file");
 const now = new Date().toISOString();
 const created = [];
 const skipped = [];
@@ -111,16 +113,31 @@ for (const dir of [
 writeNew(".changes/personal/README.md", template("personal-readme.md"));
 writeNew("tools/loctek/record-personal.mjs", template("record-personal.mjs"));
 
-writeNew(".changes/config.yml", template("changes-config.yml"));
+const configTemplate = cliHumanDocsDir
+  ? template("changes-config.yml").replace(/^(\s*directory:\s*)docs\/project$/m, `$1${cliHumanDocsDir}`)
+  : template("changes-config.yml");
+writeNew(".changes/config.yml", configTemplate);
 writeNew(".changes/README.md", template("changes-readme.md"));
 writeNew(".changes/session-notes/_template.md", template("session-note-template.md"));
 writeNew(".gitmessage", template("gitmessage.txt"));
 writeNew(".github/pull_request_template.md", template("pull_request_template.md"));
 writeNew(".github/workflows/loctek-intent-check.yml", template("loctek-intent-check.yml"));
-writeNewOrAppend("AGENTS.md", template("AGENTS.md"), "Loctek Spec");
-writeNewOrAppend("CLAUDE.md", template("CLAUDE.md"), "Loctek Spec");
+
+const externalRulesFile = cliRulesFile || (existsSync(join(repo, ".changes/collaboration.md")) ? ".changes/collaboration.md" : "");
+if (externalRulesFile) {
+  if (!existsSync(join(repo, "AGENTS.md"))) writeNew("AGENTS.md", template("AGENTS.md"));
+  else skipped.push("AGENTS.md (preserved; detailed rules routed to " + externalRulesFile + ")");
+  if (!existsSync(join(repo, "CLAUDE.md"))) writeNew("CLAUDE.md", template("CLAUDE.md"));
+  else skipped.push("CLAUDE.md (preserved; detailed rules routed to " + externalRulesFile + ")");
+} else {
+  writeNewOrAppend("AGENTS.md", template("AGENTS.md"), "Loctek Spec");
+  writeNewOrAppend("CLAUDE.md", template("CLAUDE.md"), "Loctek Spec");
+}
 writeNew(".cursor/rules/loctek.mdc", template("cursor-loctek.mdc"));
-for (const file of ["AGENTS.md", "CLAUDE.md", ".cursor/rules/loctek.mdc", ".changes/README.md"]) {
+const ruleTargets = externalRulesFile
+  ? [externalRulesFile, ".cursor/rules/loctek.mdc", ".changes/README.md"]
+  : ["AGENTS.md", "CLAUDE.md", ".cursor/rules/loctek.mdc", ".changes/README.md"];
+for (const file of ruleTargets) {
   writeNewOrAppend(file, template("personal-rules.md"), "Loctek Personal Records v1");
   writeNewOrAppend(file, template("knowledge-progress-rules.md"), "Loctek Knowledge & Progress v1");
 }
@@ -136,13 +153,15 @@ writeNew("tools/loctek/sync-docs.mjs", template("sync-docs.mjs"));
 writeNew("tools/loctek/install-git-hooks.mjs", template("install-git-hooks.mjs"));
 writeNew("tools/loctek/hooks/commit-msg", template("commit-msg-hook"));
 
-const humanDocsDir = readHumanDocsDir(repo);
+const humanDocsDir = cliHumanDocsDir || readHumanDocsDir(repo);
 writeNew(join(humanDocsDir, "GOALS.md"), template("goals-template.md"));
 const humanDocOutputs = ["PROGRESS.md", "DECISIONS.md", "PITFALLS.md"].map((name) => join(humanDocsDir, name));
 const missingHumanDocs = humanDocOutputs.filter((rel) => !existsSync(join(repo, rel)));
 if (missingHumanDocs.length && existsSync(join(repo, "tools/loctek/sync-docs.mjs"))) {
   try {
-    execFileSync(process.execPath, [join(repo, "tools/loctek/sync-docs.mjs"), repo], { stdio: "pipe" });
+    const syncArgs = [join(repo, "tools/loctek/sync-docs.mjs"), repo];
+    if (cliHumanDocsDir) syncArgs.push("--dir", cliHumanDocsDir);
+    execFileSync(process.execPath, syncArgs, { stdio: "pipe" });
     for (const rel of missingHumanDocs) {
       if (existsSync(join(repo, rel))) created.push(rel);
     }
@@ -326,4 +345,17 @@ function readHumanDocsDir(base) {
   }
   const match = out.join("\n").match(/^\s*directory:\s*(.+)$/m);
   return match ? match[1].trim().replace(/^["']|["']$/g, "") : "docs/project";
+}
+
+function readOptionValue(rawArgs, flag) {
+  for (let i = 0; i < rawArgs.length; i += 1) {
+    const arg = rawArgs[i];
+    if (arg === flag && rawArgs[i + 1] && !rawArgs[i + 1].startsWith("--")) {
+      return rawArgs[i + 1].trim().replace(/^\/+|\/+$/g, "");
+    }
+    if (arg.startsWith(`${flag}=`)) {
+      return arg.slice(flag.length + 1).trim().replace(/^\/+|\/+$/g, "");
+    }
+  }
+  return "";
 }

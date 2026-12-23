@@ -35,6 +35,17 @@ if (unselectedStaged.length) {
   );
 }
 
+const preflightConfig = readPreflightConfig();
+if (preflightConfig.requireReviewNote && !options.prepare && !options.fast && !options.reviewNote) {
+  fail(
+    "L1 mini white-box review note is required by .changes/config.yml (commit.preflight.require_review_note: true).",
+    [
+      "Scan the staged diff against the 5 lightweight white-box checks (null/boundary, logic/regression, security, obvious perf/resource issues, L0 matched checks) and pass --review-note \"...\".",
+      "Or pass --fast for a WIP progress commit.",
+    ],
+  );
+}
+
 const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
 const safeBranch = sanitize(branch);
 const intentDir = join(repo, ".changes", "intents", safeBranch);
@@ -53,18 +64,34 @@ const workDiff = git(["diff", "--cached", "--", "."]);
 if (!workNameStatus) fail("No staged diff found after selecting files.");
 const sessionNotes = collectSessionNotes({ branch, issues: options.issues, selected });
 const openSpecContext = collectOpenSpecContext({ branch, issues: options.issues, selected });
-const preflightResult = runL0Preflight();
+const changedLines = countChangedLines(workDiff);
 
+const preflightResult = runL0Preflight();
 const intentRel = relative(intentPath, repo);
 const prRel = relative(prPath, repo);
 const highRisk = selected.filter(isHighRiskFile);
+const needsL2Review = changedLines > preflightConfig.largeDiffLines || highRisk.length > 0;
 const type = options.type || inferType(selected, branch);
 const scope = options.scope || inferScope(selected);
 const summary = options.summary || inferSummary(selected, branch);
 
 writeFileSync(
   intentPath,
-  buildIntent({ branch, summary, workNameStatus, workStat, workDiff, highRisk, blocked, sessionNotes, openSpecContext, preflightResult }),
+  buildIntent({
+    branch,
+    summary,
+    workNameStatus,
+    workStat,
+    workDiff,
+    highRisk,
+    blocked,
+    sessionNotes,
+    openSpecContext,
+    preflightResult,
+    changedLines,
+    preflightConfig,
+    needsL2Review,
+  }),
 );
 writeFileSync(prPath, buildPr({ workNameStatus, highRisk, intentRel }));
 
@@ -88,7 +115,7 @@ if (options.prepare) {
   if (syncedDocRels.length) console.log(`- Synced docs: ${syncedDocRels.join(", ")}`);
   console.log(`- Commit message: ${messagePath}`);
   console.log(`Run: git commit -F "${messagePath}"`);
-  printPreflightSummary(preflightResult);
+  printPreflightSummary(preflightResult, { changedLines, preflightConfig, highRisk, needsL2Review });
   printBlocked(blocked);
   process.exit(0);
 }
@@ -99,7 +126,7 @@ console.log(`Committed ${commitHash}`);
 console.log(`Intent: ${intentRel}`);
 console.log(`PR draft: ${prRel}`);
 if (syncedDocRels.length) console.log(`Synced docs: ${syncedDocRels.join(", ")}`);
-printPreflightSummary(preflightResult);
+printPreflightSummary(preflightResult, { changedLines, preflightConfig, highRisk, needsL2Review });
 printBlocked(blocked);
 
 function parseArgs(args) {
@@ -117,6 +144,7 @@ function parseArgs(args) {
     issues: [],
     goals: [],
     progressNote: "",
+    reviewNote: "",
     fast: false,
     syncDocs: null,
     multiIssueReason: "",
@@ -140,6 +168,7 @@ function parseArgs(args) {
     else if (arg === "--issue") out.issues.push(args[++i] || "");
     else if (arg === "--goal") out.goals.push(args[++i] || "");
     else if (arg === "--progress-note") out.progressNote = args[++i] || "";
+    else if (arg === "--review-note") out.reviewNote = args[++i] || "";
     else if (arg === "--multi-issue-reason") out.multiIssueReason = args[++i] || "";
     else if (arg.startsWith("--exclude=")) out.exclude.push(arg.slice("--exclude=".length));
     else if (arg.startsWith("--only=")) out.only.push(arg.slice("--only=".length));
@@ -153,6 +182,7 @@ function parseArgs(args) {
     else if (arg.startsWith("--issue=")) out.issues.push(arg.slice("--issue=".length));
     else if (arg.startsWith("--goal=")) out.goals.push(arg.slice("--goal=".length));
     else if (arg.startsWith("--progress-note=")) out.progressNote = arg.slice("--progress-note=".length);
+    else if (arg.startsWith("--review-note=")) out.reviewNote = arg.slice("--review-note=".length);
     else if (arg.startsWith("--multi-issue-reason=")) out.multiIssueReason = arg.slice("--multi-issue-reason=".length);
     else fail(`Unknown option: ${arg}`);
   }
@@ -193,8 +223,22 @@ function selectFiles(files, opts) {
   });
 }
 
-function buildIntent({ branch, summary, workNameStatus, workStat, workDiff, highRisk, blocked, sessionNotes, openSpecContext, preflightResult }) {
-  const preflightValidation = formatPreflightValidation(preflightResult);
+function buildIntent({
+  branch,
+  summary,
+  workNameStatus,
+  workStat,
+  workDiff,
+  highRisk,
+  blocked,
+  sessionNotes,
+  openSpecContext,
+  preflightResult,
+  changedLines,
+  preflightConfig,
+  needsL2Review,
+}) {
+  const preflightValidation = formatPreflightValidation(preflightResult, { changedLines, preflightConfig, needsL2Review });
   const validationText = options.validation
     ? preflightValidation
       ? `${options.validation}\n${preflightValidation}`
@@ -229,7 +273,7 @@ ${validationText}
 
 ## 风险点
 
-${options.risks || formatRiskText(highRisk, blocked, preflightResult)}
+${options.risks || formatRiskText(highRisk, blocked, preflightResult, { changedLines, preflightConfig, needsL2Review })}
 
 ## 关联目标
 
@@ -349,7 +393,7 @@ Preserve:
 ${bullet("Existing behavior outside the selected commit scope.")}
 
 Validation:
-${bullet(options.validation || "git diff --cached --check")}
+${bullet(buildCommitValidationText())}
 
 Risks:
 ${bullet(options.risks || (highRisk.length ? `High-risk files changed: ${highRisk.join(", ")}` : "No high-risk files detected by loctek-commit."))}
@@ -428,7 +472,7 @@ function git(args, opts = {}) {
 
 function gitResult(args, opts = {}) {
   try {
-    const stdout = execFileSync("git", args, { cwd: repo, encoding: "utf8", stdio: opts.stdio || "pipe" });
+    const stdout = execFileSync("git", ["-c", "core.quotepath=false", ...args], { cwd: repo, encoding: "utf8", stdio: opts.stdio || "pipe" });
     return { ok: true, stdout: stdout || "", stderr: "" };
   } catch (error) {
     return {
@@ -498,7 +542,7 @@ function inferSummary(files, currentBranch) {
   return truncateLine(`update ${basename(first)}`, 60);
 }
 
-function formatRiskText(highRisk, blocked, preflightResult = null) {
+function formatRiskText(highRisk, blocked, preflightResult = null, meta = {}) {
   const parts = [];
   if (highRisk.length) parts.push(`高风险文件：${highRisk.join(", ")}`);
   if (blocked.length) parts.push(`已排除危险文件：${blocked.map((item) => `${item.file} (${item.reason})`).join(", ")}`);
@@ -507,7 +551,25 @@ function formatRiskText(highRisk, blocked, preflightResult = null) {
       `L0 自动规则告警：${preflightResult.auto_rule_hits.map((hit) => `[${hit.id}] ${hit.file}`).join(", ")}`,
     );
   }
+  if (meta.needsL2Review) {
+    const threshold = meta.preflightConfig?.largeDiffLines ?? 300;
+    const reason =
+      meta.changedLines > threshold
+        ? `本次变更 ${meta.changedLines} 行（超过 ${threshold} 行阈值）`
+        : "命中高风险文件";
+    parts.push(`L2 白盒建议：${reason}，合并或发版前建议补跑 /loctek-test-review。`);
+  }
   return parts.length ? parts.join("\n") : "未检测到高风险文件。";
+}
+
+function buildCommitValidationText() {
+  const linesOut = [];
+  if (options.validation) linesOut.push(options.validation);
+  else linesOut.push("git diff --cached --check");
+  if (options.fast) linesOut.push("L1 轻量白盒走查：已使用 --fast 跳过（WIP 提交）。");
+  else if (options.reviewNote) linesOut.push(`L1 轻量白盒走查：${options.reviewNote}`);
+  else linesOut.push("L1 轻量白盒走查：未提供 --review-note。");
+  return linesOut.join("\n");
 }
 
 function runL0Preflight() {
@@ -525,28 +587,78 @@ function runL0Preflight() {
   }
 }
 
-function formatPreflightValidation(preflightResult) {
-  if (options.fast) return "已使用 --fast 跳过 L1 提交前增量快检。";
-  if (!preflightResult) return "";
-  const matchedCount = preflightResult.matched?.length || 0;
-  const hitCount = preflightResult.auto_rule_hits?.length || 0;
-  return `L0 知识检查点匹配：命中 ${matchedCount} 条检查项，自动规则告警 ${hitCount} 条。`;
+function formatPreflightValidation(preflightResult, meta = {}) {
+  const out = [];
+  if (preflightResult) {
+    const matchedCount = preflightResult.matched?.length || 0;
+    const hitCount = preflightResult.auto_rule_hits?.length || 0;
+    out.push(`L0 知识检查点匹配：命中 ${matchedCount} 条检查项，自动规则告警 ${hitCount} 条。`);
+  }
+  if (options.fast) {
+    out.push("L1 轻量白盒走查：已使用 --fast 跳过（WIP 提交）。");
+  } else if (options.reviewNote) {
+    out.push(`L1 轻量白盒走查：${options.reviewNote}`);
+  } else {
+    out.push("L1 轻量白盒走查：未记录 --review-note（建议提交前快速扫描 diff 5 项白盒要点）。");
+  }
+  if (meta.needsL2Review) {
+    const threshold = meta.preflightConfig?.largeDiffLines ?? 300;
+    out.push(`L2 白盒建议：本次改动 ${meta.changedLines || 0} 行（阈值 ${threshold}）或涉及高风险文件，合并/发版前建议补跑 /loctek-test-review。`);
+  }
+  return out.join("\n");
 }
 
-function printPreflightSummary(preflightResult) {
-  if (!preflightResult) return;
-  if (preflightResult.matched?.length) {
+function printPreflightSummary(preflightResult, meta = {}) {
+  if (preflightResult?.matched?.length) {
     console.log(`L0 matched knowledge checks (${preflightResult.matched.length}):`);
     for (const item of preflightResult.matched) {
       console.log(`- [${item.id}] ${item.title} (${item.file})`);
     }
   }
-  if (preflightResult.auto_rule_hits?.length) {
+  if (preflightResult?.auto_rule_hits?.length) {
     console.log(`L0 auto-rule alerts (${preflightResult.auto_rule_hits.length}):`);
     for (const hit of preflightResult.auto_rule_hits) {
       console.log(`- [${hit.id}] ${hit.file}: ${hit.line}`);
     }
   }
+  if (options.fast) {
+    console.log("L1 mini white-box review: skipped (--fast)");
+  } else if (options.reviewNote) {
+    console.log(`L1 mini white-box review: ${options.reviewNote}`);
+  } else {
+    console.log("L1 mini white-box review: not recorded (pass --review-note \"...\" after scanning staged diff)");
+  }
+  if (meta.needsL2Review) {
+    const threshold = meta.preflightConfig?.largeDiffLines ?? 300;
+    console.log(
+      `L2 review reminder: staged diff has ${meta.changedLines || 0} changed line(s) (threshold ${threshold})${meta.highRisk?.length ? ` and ${meta.highRisk.length} high-risk file(s)` : ""}. Recommend running /loctek-test-review before merge or release.`,
+    );
+  }
+}
+
+function countChangedLines(diffText) {
+  let count = 0;
+  for (const line of String(diffText || "").split(/\r?\n/)) {
+    if ((line.startsWith("+") && !line.startsWith("+++")) || (line.startsWith("-") && !line.startsWith("---"))) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+function readPreflightConfig() {
+  const defaults = { largeDiffLines: 300, requireReviewNote: false };
+  const cfgPath = join(repo, ".changes", "config.yml");
+  if (!existsSync(cfgPath)) return defaults;
+  const text = safeRead(cfgPath);
+  const commitBlock = readYamlSection(text, "commit");
+  if (!commitBlock) return defaults;
+  const linesMatch = commitBlock.match(/^\s*large_diff_lines:\s*(\d+)/m);
+  const reqMatch = commitBlock.match(/^\s*require_review_note:\s*(true|false)/im);
+  return {
+    largeDiffLines: linesMatch ? Number(linesMatch[1]) : defaults.largeDiffLines,
+    requireReviewNote: reqMatch ? reqMatch[1].toLowerCase() === "true" : defaults.requireReviewNote,
+  };
 }
 
 function syncHumanDocsIfEnabled() {
