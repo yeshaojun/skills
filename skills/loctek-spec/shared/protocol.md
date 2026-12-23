@@ -290,7 +290,7 @@ QA-specific rules:
 
 ### 1. 人类可读文档（默认 `docs/project/`）
 
-- `GOALS.md`：项目阶段目标的单一真源（使用 `### [G-01] 标题`），支持功能交付、性能优化、Bug 治理等目标。
+- `GOALS.md`：项目阶段目标的单一真源（使用 `### [G-01] 标题`），支持功能交付、架构演进、性能优化、Bug 治理等目标。目标以团队已有业务/架构规划为主干；冷启动时可由 AI 读取项目文档与近期提交反推草稿请用户确认；日常零散改动不强迫预建目标，同类计划外提交连续出现（2~3 次）时再提示升格为独立目标。
 - `PROGRESS.md`：由 `node tools/loctek/sync-docs.mjs .` 自动汇总，按 `GOALS.md` 聚合两类来源——结构化 Issue（`.changes/issues/` 与 `.changes/archive/`）以及**无 Issue 的直提 Intent**（`.changes/intents/` 中带 `goals` / `progress_note` 的 commit）。人工备注区 `<!-- loctek:manual:start --> ... <!-- loctek:manual:end -->` 同步时保留。
 - `DECISIONS.md`：从 `.changes/adr/` 自动提取，只呈现标题、**问题**、**决策方案**与来源链接，不包含排查步骤或实现细节。
 - `PITFALLS.md`：从 `.changes/qa/knowledge/` 自动提取，只呈现标题、**问题**、**解决方案**与来源链接，不包含排查日志和 AI 检查细则。

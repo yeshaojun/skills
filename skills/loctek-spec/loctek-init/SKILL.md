@@ -58,6 +58,8 @@ node tools/loctek/check-permissions.mjs
 node tools/loctek/install-git-hooks.mjs
 ```
 
+8. **冷启动草拟项目目标（可选，轻打扰）**：如果 `docs/project/GOALS.md` 仍是初始化默认模板，顺手读取项目 `README`、架构/规划文档、`openspec/`、活跃 issue 及最近 10~20 条 `git log`，反推出 2~4 条结果导向的阶段目标草稿（覆盖功能交付、架构演进、性能优化或缺陷治理），请用户确认或微调后写入 `GOALS.md` 并运行 `node tools/loctek/sync-docs.mjs .`；用户暂不想定则直接沿用默认 `G-01`/`G-02`。
+
 ## 写入原则
 
 - 对已有配置、模板和脚本按原文件保留，并在报告中标为跳过。
