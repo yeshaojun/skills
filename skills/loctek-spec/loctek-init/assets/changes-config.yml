@@ -125,10 +125,12 @@ qa:
     whitebox: .changes/qa/whitebox
     exec: .changes/qa/exec
     knowledge: .changes/qa/knowledge
+    checkpoints: .changes/qa/checkpoints
   artifacts_require_issue_or_branch: true
   case_coverage_min_percent: 95
   bug_reflux_requires_user_confirmation: true
   knowledge_never_archived: true
+  checkpoints_never_archived: true
 risk_files:
   - package.json
   - pnpm-lock.yaml

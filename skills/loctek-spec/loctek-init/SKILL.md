@@ -24,8 +24,17 @@ description: 为新项目初始化 Loctek，或为已有项目补装新版的 .c
 - `docs/project/GOALS.md`（目标真源，不覆盖已有文件）
 - `docs/project/PROGRESS.md`、`DECISIONS.md`、`PITFALLS.md`（由 `tools/loctek/sync-docs.mjs` 自动汇总）
 - `tools/loctek/record-knowledge.mjs`（写入与校验 `.changes/adr/` 和 `.changes/qa/knowledge/`）
-- `tools/loctek/match-checks.mjs`（提交前 L0 路径匹配与正则告警）
+- `tools/loctek/record-checkpoint.mjs`（写入、原地更新与校验 `.changes/qa/checkpoints/chk-NNN-*.md` 功能检查点）
+- `tools/loctek/match-checks.mjs`（提交前 L0 路径匹配、正则告警与 `CHK-*` 检查点召回）
 - `tools/loctek/sync-docs.mjs`（同步进度与两份人类知识手册）
+- 项目规则追加独立标记 `Loctek Feature Checkpoints v1`：让所有 AI 助手在验收通过或修完重复 Bug 时主动提议沉淀 `CHK-*`，需求合理变更时同步原地更新。
+
+**老项目一键升级托管脚本**：
+若项目已做过旧版初始化，运行以下命令即可**只升级 `tools/loctek/` 托管脚本并追加缺失的新版规则段落**，绝不覆盖 `.changes/` 业务记录、已有配置或人类文档：
+
+```bash
+node "<skill-dir>/scripts/loctek-init.mjs" . --upgrade-tools
+```
 
 **仓库文档门禁适配**：
 - 若目标仓库对 `docs/` 有严格门禁（如双语配对校验、文档站构建），初始化时可传 `--human-docs-dir project-docs`（或 `.changes/docs`）直接把人类文档放到避开 `docs/` 的目录。
@@ -96,6 +105,8 @@ node tools/loctek/install-git-hooks.mjs
     whitebox/
     exec/
     knowledge/
+    checkpoints/
+      baselines/
 .cursor/
   rules/loctek.mdc
 .github/
@@ -110,6 +121,7 @@ tools/loctek/
   validate-acceptance.mjs
   record-personal.mjs
   record-knowledge.mjs
+  record-checkpoint.mjs
   match-checks.mjs
   sync-docs.mjs
   collect-context.mjs

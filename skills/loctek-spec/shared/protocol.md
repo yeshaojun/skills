@@ -311,3 +311,22 @@ QA-specific rules:
 - **L0 确定性脚本（每次 commit 必跑）**：危险文件拦截、`git diff --cached --check`，以及 `node tools/loctek/match-checks.mjs` 按 staged 文件路径匹配知识项并执行带 `auto_rule` 的快速正则检查。
 - **L1 轻量白盒走查（commit 默认，`--fast` 可跳过）**：仅看 `git diff --cached`，按固定 5 项（空值与边界、逻辑与回归/`KEEP-*`、安全红线、明显性能/资源坑、L0 命中知识项）快速走查，并通过 `--review-note` 留痕；不读全文件、不生成白盒报告。命中高风险文件或大 diff（默认 >300 行）时自动提示收尾补跑 L2，不阻塞提交。可通过 `commit.preflight.require_review_note: true` 开启强留痕门控。
 - **L2 完整白盒走查（按里程碑）**：在功能完成、提 PR 或合并后运行 `loctek-test-review`（含 `check_level: review` 知识项并落盘 `.changes/qa/whitebox/` 报告）。
+
+### 4. 功能检查点与防静默回归（Feature Checkpoints `CHK-*`）
+
+针对“无正式 PRD、A 做完某功能后 B 继续开发悄悄改坏细节但无异常报错”以及“同一个问题反复修改好几次”两类痛点，Loctek 引入长期保留的功能级检查清单 `.changes/qa/checkpoints/chk-NNN-*.md`（永不随 issue 归档）：
+
+- **两种来源（验收即沉淀）**：
+  1. `origin: feature`：A 完成并实测确认某功能后，直接把验证通过的接口返回字段、页面展示字段与关键交互固化为 `CHK-*`，无需提前写完整 PRD。
+  2. `origin: recurring-bug`：同一模块/症状连续修复 ≥ 2 次的重复性问题，除沉淀 `PIT-*` 代码防护外，同时升格为端到端 `CHK-*` 回归底线。
+- **四类原子检查点与页面样式核对规范**：
+  - `[API]` 接口状态码与必返 JSON 字段（确定性断言，零误报）。
+  - `[UI]` 页面可见文本、展示字段与状态值（DOM 确定性断言，不靠像素截图猜文本）。
+  - `[ACTION]` 关键点击/输入 → 终态 Outcome（弹窗出现、数据刷新持久化、控制台 0 error、网络 0 5xx）。
+  - `[STYLE]` 样式/布局/防遮挡/防溢出（**几何断言 + 基准截图语义比对，禁止死板像素 diff**）：
+    - 优先用 `boundingBox()` / `scrollWidth <= clientWidth` / `getComputedStyle` 检查重叠、裁切与最小尺寸；
+    - 对外观敏感的关键状态，由首次通过验收时保存元素/页面基准图至 `.changes/qa/checkpoints/baselines/chk-NNN-*.png`；回归时由 AI 视觉或人工对照基准图只核对排版结构、遮挡与字段完整，**忽略动态数字与时间戳**。
+- **三层触发与契约演进**：
+  - `commit`：`match-checks.mjs` 按 `paths` 自动召回受影响的 `CHK-*`，提醒后续开发者 B 不能误改 A 的细节；若 B 有意调整需求，须在同一提交更新 `CHK-*`（留痕可审）。
+  - `pr`：仅运行本次改动 `paths` 命中的 `CHK-*`（优先跑已固化的确定性 Playwright `spec_file`；DOM 改名触发 `loctek-test-run` AI 自愈，真实字段/行为缺失则报红拦截）。
+  - `release`：上线前全量执行所有 `active` 的 `CHK-*` 回归。

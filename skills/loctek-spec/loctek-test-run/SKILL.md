@@ -7,7 +7,19 @@ description: 执行具体的功能、Bug 或黑盒验收步骤。可以用宿主
 
 ## 作用与机制
 
-按 issue 的 `AC-*`、`KEEP-*` 或已选 `TC-*` 执行。`browser` 和 `computer` 通过宿主工具点击、输入与导航，观察实际界面。`code` 模式把黑盒用例转换为 Playwright 脚本，先校验脚本步骤，再执行并观察结果。
+按 issue 的 `AC-*`、`KEEP-*`、已选 `TC-*`，或**轻量功能检查点 `.changes/qa/checkpoints/chk-*.md`（无需 PRD 即可直接回归）**执行。`browser` 和 `computer` 通过宿主工具点击、输入与导航，观察实际界面。`code` 模式把黑盒用例或 `CHK-*` 转换为 Playwright 脚本，先校验脚本步骤，再执行并观察结果。
+
+### 功能检查点（`CHK-*`）回归与页面样式核对规范
+
+当用户要求“跑一下受影响的功能检查点”或“上线前全量跑一次检查清单”时：
+1. **精准召回**：PR/分支阶段先运行 `node tools/loctek/match-checks.mjs . --level all --json` 获取本次 diff 命中的 `matched_checkpoints`；上线前则扫描 `.changes/qa/checkpoints/` 下全部 `status: active` 条目。
+2. **确定性优先 + AI 浏览器自愈**：
+   - 若 `CHK-*` 已关联 `spec_file`，先直接跑该 Playwright 脚本（快、稳、零 Token）；失败时按下方归因流程区分 DOM 选择器漂移（AI 浏览器视觉确认后自愈脚本）还是真实功能/字段缺陷（标记 `@RealBug` 拦截）。
+   - 若尚未生成 `spec_file`，直接用宿主 `browser` 工具逐项执行 `## 检查点明细`，跑通后可顺手固化为 Playwright 脚本回填 `spec_file`。
+3. **四类检查点核对方式（不盲目做像素 diff）**：
+   - `[API]` / `[UI]`：用网络响应 JSON 断言 + DOM 可见文本/字段断言核对（100% 确定性，禁止仅靠看截图猜字段）。
+   - `[ACTION]`：执行点击/输入后核对终态 Outcome（目标弹窗/状态可见、刷新持久化、控制台 0 error、网络 0 5xx）。
+   - `[STYLE]`：先做**几何与样式断言**（`boundingBox()` 判重叠遮挡、`scrollWidth <= clientWidth` 判横向溢出、`getComputedStyle` 判关键尺寸/对比度）；对外观敏感的页面，首次通过时截取目标区域/页面**基准图**保存到 `.changes/qa/checkpoints/baselines/<chk-id>-<step>.png`，回归时截当前图由 AI 视觉按语义对比结构、遮挡与字段完整度（明确忽略动态数字、列表行数与时间戳变化）。
 
 在 `.changes/qa/exec/` 记录实际操作、版本、预期、结果和证据，复验时引用原报告。交互方式所需工具或环境不可用时记录阻塞，保留指定方式。`loctek-test` 可引用这些证据汇总 issue 的验收结论。
 

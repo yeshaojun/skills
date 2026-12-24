@@ -21,10 +21,12 @@ const repo = process.argv[2] || process.cwd();
 const args = process.argv.slice(3);
 const fixPermissions = args.includes("--fix-permissions");
 const allowRoot = args.includes("--allow-root");
+const upgradeTools = args.includes("--upgrade-tools");
 const cliHumanDocsDir = readOptionValue(args, "--human-docs-dir");
 const cliRulesFile = readOptionValue(args, "--rules-file");
 const now = new Date().toISOString();
 const created = [];
+const updated = [];
 const skipped = [];
 const permissionNotes = [];
 
@@ -66,6 +68,27 @@ function writeNew(rel, content) {
   created.push(rel);
 }
 
+function writeManaged(rel, content) {
+  const path = join(repo, rel);
+  ensureDir(dirname(path));
+  if (!existsSync(path)) {
+    writeFileSync(path, content);
+    created.push(rel);
+    return;
+  }
+  if (!upgradeTools) {
+    skipped.push(rel);
+    return;
+  }
+  const current = readFileSync(path, "utf8");
+  if (current === content) {
+    skipped.push(`${rel} (up to date)`);
+    return;
+  }
+  writeFileSync(path, content);
+  updated.push(rel);
+}
+
 function writeNewOrAppend(rel, content, marker) {
   const path = join(repo, rel);
   ensureDir(dirname(path));
@@ -105,13 +128,15 @@ for (const dir of [
   "qa/whitebox",
   "qa/exec",
   "qa/knowledge",
+  "qa/checkpoints",
+  "qa/checkpoints/baselines",
 ]) {
   ensureDir(join(repo, ".changes", dir));
   writeNew(join(".changes", dir, ".gitkeep"), "");
 }
 
 writeNew(".changes/personal/README.md", template("personal-readme.md"));
-writeNew("tools/loctek/record-personal.mjs", template("record-personal.mjs"));
+writeManaged("tools/loctek/record-personal.mjs", template("record-personal.mjs"));
 
 const configTemplate = cliHumanDocsDir
   ? template("changes-config.yml").replace(/^(\s*directory:\s*)docs\/project$/m, `$1${cliHumanDocsDir}`)
@@ -140,18 +165,20 @@ const ruleTargets = externalRulesFile
 for (const file of ruleTargets) {
   writeNewOrAppend(file, template("personal-rules.md"), "Loctek Personal Records v1");
   writeNewOrAppend(file, template("knowledge-progress-rules.md"), "Loctek Knowledge & Progress v1");
+  writeNewOrAppend(file, template("checkpoint-rules.md"), "Loctek Feature Checkpoints v1");
 }
 writeNew("CODEOWNERS", template("CODEOWNERS"));
-writeNew("tools/loctek/validate-intent.mjs", template("validate-intent.mjs"));
-writeNew("tools/loctek/validate-acceptance.mjs", template("validate-acceptance.mjs"));
-writeNew("tools/loctek/collect-context.mjs", template("collect-context.mjs"));
-writeNew("tools/loctek/check-permissions.mjs", template("check-permissions.mjs"));
-writeNew("tools/loctek/archive.mjs", template("archive.mjs"));
-writeNew("tools/loctek/record-knowledge.mjs", template("record-knowledge.mjs"));
-writeNew("tools/loctek/match-checks.mjs", template("match-checks.mjs"));
-writeNew("tools/loctek/sync-docs.mjs", template("sync-docs.mjs"));
-writeNew("tools/loctek/install-git-hooks.mjs", template("install-git-hooks.mjs"));
-writeNew("tools/loctek/hooks/commit-msg", template("commit-msg-hook"));
+writeManaged("tools/loctek/validate-intent.mjs", template("validate-intent.mjs"));
+writeManaged("tools/loctek/validate-acceptance.mjs", template("validate-acceptance.mjs"));
+writeManaged("tools/loctek/collect-context.mjs", template("collect-context.mjs"));
+writeManaged("tools/loctek/check-permissions.mjs", template("check-permissions.mjs"));
+writeManaged("tools/loctek/archive.mjs", template("archive.mjs"));
+writeManaged("tools/loctek/record-knowledge.mjs", template("record-knowledge.mjs"));
+writeManaged("tools/loctek/record-checkpoint.mjs", template("record-checkpoint.mjs"));
+writeManaged("tools/loctek/match-checks.mjs", template("match-checks.mjs"));
+writeManaged("tools/loctek/sync-docs.mjs", template("sync-docs.mjs"));
+writeManaged("tools/loctek/install-git-hooks.mjs", template("install-git-hooks.mjs"));
+writeManaged("tools/loctek/hooks/commit-msg", template("commit-msg-hook"));
 
 const humanDocsDir = cliHumanDocsDir || readHumanDocsDir(repo);
 writeNew(join(humanDocsDir, "GOALS.md"), template("goals-template.md"));
@@ -196,6 +223,10 @@ Repository: ${repo}
 ## Created
 
 ${created.length ? created.map((item) => `- ${item}`).join("\n") : "- None"}
+
+## Updated Managed Tools
+
+${updated.length ? updated.map((item) => `- ${item}`).join("\n") : "- None"}
 
 ## Skipped Existing Files
 

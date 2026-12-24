@@ -67,11 +67,11 @@ git branch --show-current
    ```bash
    node tools/loctek/match-checks.mjs . --staged --level commit
    ```
-   （若尚未暂存，可传 `--files <拟提交文件>`）。脚本仅召回本次改动路径命中的 `.changes/qa/knowledge/` 和 `.changes/adr/` 检查项，并扫描带 `auto_rule` 的新增行。
+   （若尚未暂存，可传 `--files <拟提交文件>`）。脚本仅召回本次改动路径命中的 `.changes/qa/knowledge/`、`.changes/adr/` 检查项以及 `.changes/qa/checkpoints/` **已有功能检查点（`CHK-*`）**，并扫描带 `auto_rule` 的新增行。
 2. **L1 轻量白盒速查（5~15 秒，知识库为空也必查，可用 `--fast` 跳过）**：
    AI 快速扫描本次改动 `git diff`，逐项核对以下 **5 个固定维度**：
    - **① 空值与边界**：新增分支/`catch`/入参是否有空值、默认值遗漏、非法值未拦截或静默吞异常？
-   - **② 逻辑与回归**：实现是否偏离本轮意图，有没有顺手改坏相邻逻辑或违背 `KEEP-*`？
+   - **② 逻辑与回归**：实现是否偏离本轮意图，有没有顺手改坏相邻逻辑、违背 `KEEP-*` 或破坏 L0 召回的他人功能检查点 `CHK-*`？（若本轮是**有意修改**既有功能契约，必须在同一笔提交里同步更新对应 `CHK-*`）
    - **③ 安全红线**：有无硬编码密钥/Token、漏鉴权/越权、注入/XSS 或敏感信息打日志？
    - **④ 明显性能/资源坑**：有无循环内查库/发请求（N+1）、无上限全量拉取、未释放资源？
    - **⑤ 历史知识命中项**：逐条核对 L0 召回的知识检查项（未命中则跳过）。
@@ -124,14 +124,20 @@ node "<skill-dir>/scripts/loctek-commit.mjs" . \
 
 然后把业务改动和 Loctek 记录一起 commit。
 
-### 4.5 兜底沉淀共性问题与关键决策（不依赖 Issue）
+### 4.5 兜底沉淀共性问题、关键决策与功能检查点（不依赖 Issue / PRD）
 
-很多 Bug 修复和优化是直接和 AI 对话完成的，不会先经过 `loctek-issue` / `loctek-work`。因此提交前顺手做一次快速判断：本次修复或改动里，是否有**尚未沉淀**且值得复用的共性坑（`PIT-*`）或关键决策（`DEC-*`）？
+很多功能交付、Bug 修复和优化是直接和 AI 对话完成的，没有正式 PRD 也不会先经过 `loctek-issue`。因此提交前顺手做两次快速判断：
 
-- 一次性笔误或已完全由单测兜底的单点 Bug：跳过，不沉淀。
-- 值得沉淀时，按 `.changes/config.yml` 的 `knowledge.promotion_mode`（默认 `hybrid`）处理：
-  - **直接沉淀并告知**：用户已拍板的决策或已验证的典型共性坑 → 运行 `node tools/loctek/record-knowledge.mjs . --kind decision|pitfall ...`，自动同步 `DECISIONS.md` / `PITFALLS.md` 并纳入本次提交，在最终回复明确告知用户沉淀了什么、路径在哪。
-  - **给推荐并询问**：需设为 `check_level: commit` / `auto_rule` 的强检查项，或拿不准是否算共性问题 → 先在回复里给出“问题 + 方案 + 触发路径”推荐草稿，等用户确认后再写。
+1. **共性坑（`PIT-*`）与关键决策（`DEC-*`）**：
+   - 一次性笔误或已完全由单测兜底的单点 Bug：跳过，不沉淀。
+   - **重复性问题（同一模块/同类症状已修复 ≥ 2 次）**：必须沉淀为 `PIT-*`（含 `check_level: commit` + 精准 `auto_rule` 或 `## AI 检查点`），并在下方同步考虑升格为端到端 `CHK-*`。
+   - 按 `.changes/config.yml` 的 `knowledge.promotion_mode`（默认 `hybrid`）处理：
+     - **直接沉淀并告知**：用户已拍板的决策或已验证的典型共性坑 → 运行 `node tools/loctek/record-knowledge.mjs . --kind decision|pitfall ...`，自动同步 `DECISIONS.md` / `PITFALLS.md` 并纳入本次提交，在最终回复明确告知用户沉淀了什么、路径在哪。
+     - **给推荐并询问**：需设为 `check_level: commit` / `auto_rule` 的强检查项，或拿不准是否算共性问题 → 先在回复里给出“问题 + 方案 + 触发路径”推荐草稿，等用户确认后再写。
+2. **功能级回归检查点（`CHK-*`，防后续多人开发静默改坏细节）**：
+   - 当本轮刚刚交付了一个**用户可见功能**（含明确接口字段、页面展示字段、弹窗交互或样式要求），或者刚修完一个**反复出现/改了好几次的问题**时，顺手把开发者刚刚确认通过的验收细节，通过 `node tools/loctek/record-checkpoint.mjs` 沉淀到 `.changes/qa/checkpoints/chk-NNN-*.md`：
+     - 用 `[API]` 写死必返字段、`[UI]` 写死页面展示字段、`[ACTION]` 写死核心交互结果、`[STYLE]` 写布局/防遮挡约束（外观敏感页面可顺手存基准图到 `.changes/qa/checkpoints/baselines/`）；
+     - 绑定准确的 `paths`，后续任何人改动这些目录时 `match-checks.mjs` 会自动召回提醒，提 PR / 上线前可由 `loctek-test-run` 一键回归。
 
 只准备不提交：
 
